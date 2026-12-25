@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-25",
+    "tag": "site",
+    "title": "Friheim site is live, launcher readying for closed testers",
+    "body": "The Friheim website is now live on GitHub Pages, English-first, with a light and dark theme. It is presentation only: no database behind it, no invented numbers, and status stays honestly unavailable until a public API exists.\n\nThe launcher now does the work on its own: open it and it checks the signed manifest, downloads what is missing with visible progress and activates Play — no Setup button to manage. A Play startup failure caused by a too-new glibc in the client build is fixed; distribution builds now come from an old-glibc container.\n\nOne clarification on pace: you choose the server, never a rate — each server's XP rate is fixed, set by Friheim and the same for everyone. Closed testing by invitation is in preparation. Online registration is not open yet and tester accounts are created manually — openings will be announced here, with no promised dates."
+  },
+  {
+    "date": "2026-12-25",
     "tag": "server",
     "title": "Midgard Pure on PACKETVER 20250402",
     "body": "The main pin moved to PACKETVER 20250402 with iRO Dec-25-2026 data, after a proven A/B: login, character selection, map, walking and the full tutorial. No pay-to-win, as always."
