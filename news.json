@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-25",
+    "tag": "client",
+    "title": "NPC choice menu footer fixed",
+    "body": "The NPC choice menu had the same translucent strip under its list that the NPC dialog had: the world showed through the footer the OK and Cancel buttons sit on. It now has an opaque backing inside the frame, matching the dialog, and the fixed client build is published to the local patch server (manifest 2026-12-25.21). Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-25",
     "tag": "server",
     "title": "One TLS gateway for every realm, three realms running locally",
     "body": "Pure (3x), Swift (10x) and Storm (50x) now run side by side locally, one launcher and one client for all three, with one global account and characters kept apart per realm. Registration works without SSO in the launcher and the local panel.\n\nAll game traffic can now go through a single TLS gateway: login, character and map on three gateway ports, realm and ticket inside TLS, certificate pinning, and the realm backends hidden behind it — only the gateway would face the internet. Proven locally on all three realms with a disposable account, replay rejected. Client and launcher builds with the gateway are published to the local patch server.\n\nAlso fixed today: inventory and quest windows, NPC dialog wrapping, persistent autoloot for normal players, a warper with Eden Group HQ, a job changer, and multi-level-up on Swift/Storm so high rates never eat your EXP. Closed testing remains by invitation, nothing here is public yet, and no opening date is promised."
