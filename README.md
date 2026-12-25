@@ -20,6 +20,10 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
 - **No Node/TypeScript, no public gRPC** (Allan, 2026-12-25): C# is
   the maintenance stack for this component; REST/JSON is the contract
   (mirrored in `friheim-site/src/lib/types.ts`).
+- **English-first** (Allan, 2026-12-25): Friheim product and repos are
+  English-first; translations are generated later from the English
+  source. User-facing API strings live in `src/Messages.cs`, news in
+  `news.json` — no other locales yet.
 
 ## Endpoints
 

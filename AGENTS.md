@@ -20,6 +20,9 @@ between the website and MariaDB/game server.
 
 ## Project-wide rules
 
+- Friheim product and repos are English-first; translations are
+  generated later from the English source. User-facing strings live
+  in `src/Messages.cs`; do not add other locales yet.
 - Friheim is free, no pay-to-win; the game server is authoritative.
 - Layers: Presentation -> BLL -> DML, dependencies only downwards.
   YAGNI: smallest diff that proves the need, no speculative abstraction.
