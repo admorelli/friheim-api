@@ -1,0 +1,49 @@
+# Friheim API — local test stack (Podman).
+# API on 127.0.0.1 only; throwaway test DB on an internal backend
+# network with no published ports. Production: API unpublished behind
+# the site /api proxy, real MariaDB on backend only.
+services:
+  api:
+    build: .
+    image: localhost/friheim-api:dev
+    container_name: friheim-api
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      FRIHEIM_GAME_HOST: host.containers.internal
+      FRIHEIM_PACKETVER: "20250402"
+      FRIHEIM_DATA_PIN: "iRO Dec-25-2026"
+      FRIHEIM_CORS_ORIGINS: "http://127.0.0.1:18770,http://localhost:18770"
+      FRIHEIM_DATABASE_URL: ${FRIHEIM_DATABASE_URL:-}
+    ports:
+      - "127.0.0.1:18771:8081"
+    networks: [frontend, backend]
+
+  db-test:
+    image: docker.io/library/mariadb:11.4
+    container_name: friheim-site-db-test
+    profiles: ["test"]
+    restart: "no"
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?set in .env}
+      FRIHEIM_API_DB_PASSWORD: ${FRIHEIM_API_DB_PASSWORD:?set in .env}
+    volumes:
+      - db-test-data:/var/lib/mysql:Z
+      - ./db-test/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro,Z
+      - ./db-test/create-api-user.sh:/docker-entrypoint-initdb.d/02-api-user.sh:ro,Z
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  db-test-data:

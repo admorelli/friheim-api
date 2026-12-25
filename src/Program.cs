@@ -1,0 +1,244 @@
+// Friheim intermediate API — ASP.NET Core Minimal APIs (C#), REST/JSON.
+//
+// Architecture rule (Allan, 2026-12-25): site/browser -> this API ->
+// MariaDB/game server. The site never talks to the database, never
+// receives database credentials and database ports are never published
+// to it. This process is the only component with a database login, and
+// that login is least-privilege: SELECT-only for status/rankings. A
+// future register endpoint gets its own strict write user, never this one.
+//
+// Stack: C# because Allan maintains this project (C# dev; no Node/TS
+// in the API). Astro stays for the static site, build-time only.
+using System.Net.Sockets;
+using System.Text.Json;
+using System.Threading.RateLimiting;
+using Friheim.Api;
+using Microsoft.AspNetCore.RateLimiting;
+using MySqlConnector;
+
+var builder = WebApplication.CreateBuilder(args);
+
+string Env(string key, string fallback) =>
+    Environment.GetEnvironmentVariable(key) is { Length: > 0 } v ? v : fallback;
+
+var cfg = new ApiConfig(
+    Port: int.Parse(Env("FRIHEIM_API_PORT", "8081")),
+    GameHost: Env("FRIHEIM_GAME_HOST", "host.containers.internal"),
+    LoginPort: int.Parse(Env("FRIHEIM_LOGIN_PORT", "6900")),
+    CharPort: int.Parse(Env("FRIHEIM_CHAR_PORT", "6121")),
+    MapPort: int.Parse(Env("FRIHEIM_MAP_PORT", "5121")),
+    ServerName: Env("FRIHEIM_SERVER_NAME", "Midgard Pure"),
+    Packetver: Env("FRIHEIM_PACKETVER", "20250402"),
+    DataPin: Env("FRIHEIM_DATA_PIN", "iRO Dec-25-2026"),
+    NewsPath: Env("FRIHEIM_NEWS_PATH", "/srv/friheim/news.json"),
+    CorsOrigins: Env("FRIHEIM_CORS_ORIGINS", "http://127.0.0.1:18770,http://localhost:18770")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+    RateLimitPerMin: int.Parse(Env("FRIHEIM_RATE_LIMIT_PER_MIN", "120")),
+    // Read from the environment only. Never logged, never returned,
+    // never present in the site container.
+    DatabaseUrl: Environment.GetEnvironmentVariable("FRIHEIM_DATABASE_URL") ?? "");
+
+builder.WebHost.ConfigureKestrel(o =>
+{
+    o.ListenAnyIP(cfg.Port);
+    o.Limits.MaxRequestBodySize = 16 * 1024;
+});
+builder.Services.AddSingleton(cfg);
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+builder.Services.AddCors(o => o.AddPolicy("site", p => p
+    .WithOrigins(cfg.CorsOrigins)
+    .WithMethods("GET", "POST")
+    .WithHeaders("content-type")));
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (ctx, token) =>
+    {
+        ctx.HttpContext.Response.ContentType = "application/json";
+        await ctx.HttpContext.Response.WriteAsync(
+            """{"error":"rate_limited","message":"Demasiados pedidos. Espera um minuto e tenta outra vez."}""",
+            token);
+    };
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ClientIp(http),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = cfg.RateLimitPerMin,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+});
+
+var app = builder.Build();
+
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers["x-content-type-options"] = "nosniff";
+    ctx.Response.Headers["x-frame-options"] = "DENY";
+    ctx.Response.Headers["referrer-policy"] = "no-referrer";
+    ctx.Response.Headers["cache-control"] = "no-store";
+    await next();
+});
+app.UseCors("site");
+app.UseRateLimiter();
+// OpenAPI for maintainers; in production keep it behind the tunnel
+// admin path or disable with FRIHEIM_OPENAPI=0.
+if (Env("FRIHEIM_OPENAPI", "1") == "1")
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+var statusCache = new StatusCache();
+
+app.MapGet("/healthz", () => Results.Json(new { ok = true }))
+    .WithName("Healthz");
+
+app.MapGet("/api/status", async (ApiConfig c) =>
+{
+    if (statusCache.TryGet(out var cached)) return Results.Json(cached);
+    var probes = await Task.WhenAll(
+        Probe(c.GameHost, c.LoginPort),
+        Probe(c.GameHost, c.CharPort),
+        Probe(c.GameHost, c.MapPort));
+    var body = new ServerStatus(
+        Server: c.ServerName,
+        Online: probes.All(p => p),
+        LoginOnline: probes[0],
+        CharOnline: probes[1],
+        MapOnline: probes[2],
+        PlayersOnline: await PlayersOnline(c.DatabaseUrl),
+        Packetver: c.Packetver,
+        DataPin: c.DataPin,
+        CheckedAtUnix: DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+    statusCache.Set(body);
+    return Results.Json(body);
+}).WithName("GetStatus");
+
+app.MapGet("/api/news", async (ApiConfig c) =>
+{
+    var items = new List<NewsItem>();
+    try
+    {
+        await using var stream = File.OpenRead(c.NewsPath);
+        var raw = await JsonSerializer.DeserializeAsync<List<NewsItem>>(
+            stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        if (raw is not null)
+            items = raw.Where(i => i.Date.Length > 0 && i.Title.Length > 0).ToList();
+    }
+    catch { /* honest empty list, never a stack trace to the site */ }
+    return Results.Json(new { items });
+}).WithName("GetNews");
+
+// Registration contract. Deliberately not wired to the database yet:
+// opening registration needs captcha/email verification, a dedicated
+// write-only DB user, password hashing compatible with rAthena and a
+// decision from Allan. Until then: validate shape, answer honestly.
+app.MapPost("/api/register", (RegisterRequest req) =>
+{
+    if (!Validation.ValidUsername(req.Username) ||
+        !Validation.ValidEmail(req.Email) ||
+        !Validation.ValidPassword(req.Password))
+    {
+        return Results.Json(new ApiError(
+            "invalid_request",
+            "Utilizador 4-23 caracteres (letras, números, _ ou -), email válido e palavra-passe com 8+ caracteres."),
+            statusCode: StatusCodes.Status400BadRequest);
+    }
+    return Results.Json(new ApiError(
+        "registration_manual",
+        "O registo online ainda não está aberto. Nesta fase de testers fechados, as contas são criadas manualmente pela equipa Friheim."),
+        statusCode: StatusCodes.Status501NotImplemented);
+}).WithName("Register");
+
+app.MapFallback(() => Results.Json(
+    new ApiError("not_found", "Endpoint não existe."),
+    statusCode: StatusCodes.Status404NotFound));
+
+Console.Error.WriteLine(
+    cfg.DatabaseUrl.Length > 0
+        ? "friheim-api: read-only database configured"
+        : "friheim-api: no database configured, player count omitted");
+app.Run();
+
+static string ClientIp(HttpContext http)
+{
+    // Behind our site proxy / Cloudflare. Rate limiting only, never auth.
+    foreach (var key in new[] { "CF-Connecting-IP", "X-Forwarded-For" })
+    {
+        var first = http.Request.Headers[key].ToString().Split(',')[0].Trim();
+        if (first.Length is > 0 and <= 64) return first;
+    }
+    return http.Connection.RemoteIpAddress?.ToString() ?? "direct";
+}
+
+static async Task<bool> Probe(string host, int port)
+{
+    try
+    {
+        using var client = new TcpClient();
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(900));
+        await client.ConnectAsync(host, port, cts.Token);
+        return client.Connected;
+    }
+    catch { return false; }
+}
+
+static async Task<long?> PlayersOnline(string databaseUrl)
+{
+    if (databaseUrl.Length == 0) return null;
+    try
+    {
+        // SELECT-only user by design (see docs/site-api.md). The query
+        // is fixed; no user input ever reaches SQL.
+        await using var conn = new MySqlConnection(databaseUrl);
+        await conn.OpenAsync();
+        await using var cmd = new MySqlCommand(
+            "SELECT COUNT(*) FROM `char` WHERE online = 1", conn)
+        { CommandTimeout = 3 };
+        var n = await cmd.ExecuteScalarAsync();
+        return n is null ? null : Convert.ToInt64(n);
+    }
+    catch { return null; } // never leak DB errors/credentials to the site
+}
+
+record ApiConfig(
+    int Port, string GameHost, int LoginPort, int CharPort, int MapPort,
+    string ServerName, string Packetver, string DataPin, string NewsPath,
+    string[] CorsOrigins, int RateLimitPerMin, string DatabaseUrl);
+
+record ServerStatus(
+    string Server, bool Online, bool LoginOnline, bool CharOnline,
+    bool MapOnline, long? PlayersOnline, string Packetver, string DataPin,
+    long CheckedAtUnix);
+
+record NewsItem(string Date, string Title, string Body, string Tag = "notícias");
+record RegisterRequest(string? Username, string? Email, string? Password);
+record ApiError(string Error, string Message);
+
+sealed class StatusCache
+{
+    private readonly object _lock = new();
+    private (DateTimeOffset At, ServerStatus Body)? _entry;
+
+    public bool TryGet(out ServerStatus body)
+    {
+        lock (_lock)
+        {
+            if (_entry is { } e && DateTimeOffset.UtcNow - e.At < TimeSpan.FromSeconds(15))
+            {
+                body = e.Body;
+                return true;
+            }
+        }
+        body = null!;
+        return false;
+    }
+
+    public void Set(ServerStatus body)
+    {
+        lock (_lock) _entry = (DateTimeOffset.UtcNow, body);
+    }
+}
