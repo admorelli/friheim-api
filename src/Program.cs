@@ -64,7 +64,11 @@ var cfg = new ApiConfig(
     // limit, honest captcha placeholder, immediate sign-in); public
     // requires a Turnstile secret and fails closed without one.
     RegistrationMode: Env("FRIHEIM_REGISTRATION_MODE", "closed").ToLowerInvariant(),
-    CaptchaSecret: Environment.GetEnvironmentVariable("FRIHEIM_CAPTCHA_SECRET") ?? "");
+    CaptchaSecret: Environment.GetEnvironmentVariable("FRIHEIM_CAPTCHA_SECRET") ?? "",
+    // TLS gateway (Allan, 2026-12-25): shared secret for the
+    // internal validate-game-ticket endpoint. Environment only;
+    // empty fails closed. mTLS is the production target.
+    GatewaySecret: Environment.GetEnvironmentVariable("FRIHEIM_GATEWAY_SECRET") ?? "");
 
 builder.WebHost.ConfigureKestrel(o =>
 {
@@ -185,6 +189,7 @@ app.MapGet("/api/news", async (ApiConfig c) =>
 if (cfg.AuthEnabled)
 {
     PanelAuth.Map(app, cfg);
+    GatewayAuth.Map(app, cfg);
     Registration.Map(app, cfg);
     Sso.Map(app, cfg);
 }
@@ -251,7 +256,7 @@ public record ApiConfig(
     string PanelDatabaseUrl, bool MigrateLegacy, bool CookieSecure,
     string GoogleClientId, string DiscordClientId, bool SsoTestProvider,
     bool AuthEnabled, RealmConfig[] Realms,
-    string RegistrationMode, string CaptchaSecret);
+    string RegistrationMode, string CaptchaSecret, string GatewaySecret);
 
 record ServerStatus(
     string Server, bool Online, bool LoginOnline, bool CharOnline,

@@ -69,6 +69,9 @@ CREATE TABLE IF NOT EXISTS friheim_game_ticket (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   expires_at TIMESTAMP NOT NULL,
   used_at TIMESTAMP NULL,
+  -- Set when the TLS gateway claims this ticket for one route;
+  -- the login-server still consumes it via used_at.
+  gateway_claimed_at TIMESTAMP NULL,
   INDEX idx_game_ticket_account (account_id, expires_at),
   INDEX idx_game_ticket_session (session_token_hash)
 ) ENGINE=InnoDB;

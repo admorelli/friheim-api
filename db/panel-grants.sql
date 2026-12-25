@@ -12,6 +12,8 @@ GRANT SELECT, INSERT, DELETE ON ragnarok.friheim_panel_session TO 'friheim_panel
 GRANT INSERT ON ragnarok.friheim_panel_audit TO 'friheim_panel'@'%';
 GRANT SELECT ON ragnarok.friheim_allowance TO 'friheim_panel'@'%';
 GRANT SELECT, INSERT, DELETE ON ragnarok.friheim_game_ticket TO 'friheim_panel'@'%';
+-- Gateway route claim (validate-game-ticket): column-scoped.
+GRANT UPDATE (gateway_claimed_at) ON ragnarok.friheim_game_ticket TO 'friheim_panel'@'%';
 -- Registration without SSO (Allan, 2026-12-25): the global API is the
 -- only writer; narrow column grants, no UPDATE/DELETE on login except
 -- the compensating delete of a just-created row without a hash.
