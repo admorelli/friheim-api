@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-25",
+    "tag": "client",
+    "title": "Payon brushwood fences are no longer magenta",
+    "body": "Payon's brushwood fences showed solid magenta: their texture keys its background as #FE00FE, and the client only keyed out exactly #FF00FF. Map textures now use the magenta color key at the 16-bit precision the game keeps them in, so near-magenta backgrounds are transparent again. The fixed client build is published to the local patch server (manifest 2026-12-25.22). Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-25",
     "tag": "server",
     "title": "Payon Cave warper landing fixed",
     "body": "The Friheim Warper dropped you on a blocked cell outside Payon Cave (pay_arche 36,125). The landing moved 10 cells right and 3 up to pay_arche 46,128, verified walkable in the map cache and deployed on Pure, Swift and Storm. Closed testing remains by invitation and nothing here is public yet."
