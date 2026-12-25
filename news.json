@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-25",
+    "tag": "server",
+    "title": "Payon Cave warper landing fixed",
+    "body": "The Friheim Warper dropped you on a blocked cell outside Payon Cave (pay_arche 36,125). The landing moved 10 cells right and 3 up to pay_arche 46,128, verified walkable in the map cache and deployed on Pure, Swift and Storm. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-25",
     "tag": "client",
     "title": "NPC choice menu footer fixed",
     "body": "The NPC choice menu had the same translucent strip under its list that the NPC dialog had: the world showed through the footer the OK and Cancel buttons sit on. It now has an opaque backing inside the frame, matching the dialog, and the fixed client build is published to the local patch server (manifest 2026-12-25.21). Closed testing remains by invitation and nothing here is public yet."
