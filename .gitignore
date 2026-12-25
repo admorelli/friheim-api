@@ -2,3 +2,7 @@ bin/
 obj/
 .env
 *.log
+.cache/
+.dotnet/
+.local/
+.nuget/
