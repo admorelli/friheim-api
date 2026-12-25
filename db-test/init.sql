@@ -9,5 +9,5 @@ CREATE TABLE IF NOT EXISTS `char` (
   online TINYINT NOT NULL DEFAULT 0
 );
 INSERT INTO `char` (char_id, name, online) VALUES
-  (150000, 'TesterUm', 1), (150001, 'TesterDois', 1), (150002, 'Offline', 0)
+  (150000, 'TesterOne', 1), (150001, 'TesterTwo', 1), (150002, 'Offline', 0)
 ON DUPLICATE KEY UPDATE online = VALUES(online);

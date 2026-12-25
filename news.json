@@ -1,20 +1,20 @@
 [
   {
     "date": "2026-12-25",
-    "tag": "servidor",
-    "title": "Midgard Pure em PACKETVER 20250402",
-    "body": "O pin principal passou para PACKETVER 20250402 com dados iRO Dec-25-2026, depois de A/B provado: login, seleção, mapa, andar e tutorial completo. Sem pay-to-win, como sempre."
+    "tag": "server",
+    "title": "Midgard Pure on PACKETVER 20250402",
+    "body": "The main pin moved to PACKETVER 20250402 with iRO Dec-25-2026 data, after a proven A/B: login, character selection, map, walking and the full tutorial. No pay-to-win, as always."
   },
   {
     "date": "2026-12-25",
     "tag": "launcher",
-    "title": "Launcher Flatpak e patch server próprios",
-    "body": "O launcher verifica e atualiza sozinho a partir do patch server Friheim, com manifesto assinado. Os dados oficiais do jogo vêm da fonte oficial, guiados pelo launcher e verificados por hash — nunca redistribuídos por nós."
+    "title": "Our own Flatpak launcher and patch server",
+    "body": "The launcher checks and updates itself from the Friheim patch server, with a signed manifest. Official game data comes from the official source, guided by the launcher and verified by hash — never redistributed by us."
   },
   {
     "date": "2026-12-25",
     "tag": "testers",
-    "title": "Fase de testers fechados",
-    "body": "Estamos em testes fechados, custo zero e acesso por convite. O registo online ainda não está aberto; as contas de tester são criadas manualmente."
+    "title": "Closed-testers phase",
+    "body": "We are in closed testing, at zero cost and by invitation. Online registration is not open yet; tester accounts are created manually."
   }
 ]

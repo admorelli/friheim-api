@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../src/Validation.cs" Link="Validation.cs" />
+    <Compile Include="../src/Messages.cs" Link="Messages.cs" />
   </ItemGroup>
 </Project>

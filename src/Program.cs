@@ -14,6 +14,7 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using Friheim.Api;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.OpenApi.Models;
 using MySqlConnector;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -45,7 +46,15 @@ builder.WebHost.ConfigureKestrel(o =>
 });
 builder.Services.AddSingleton(cfg);
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(o => o.SwaggerDoc("v1", new OpenApiInfo
+{
+    Title = "Friheim API",
+    Version = "v1",
+    Description = "Intermediate API between the Friheim website and the "
+        + "MariaDB/game server. The website and browser never talk to the "
+        + "database. English-first: translations are generated later from "
+        + "this English source.",
+}));
 builder.Services.AddCors(o => o.AddPolicy("site", p => p
     .WithOrigins(cfg.CorsOrigins)
     .WithMethods("GET", "POST")
@@ -57,7 +66,9 @@ builder.Services.AddRateLimiter(o =>
     {
         ctx.HttpContext.Response.ContentType = "application/json";
         await ctx.HttpContext.Response.WriteAsync(
-            """{"error":"rate_limited","message":"Demasiados pedidos. Espera um minuto e tenta outra vez."}""",
+            JsonSerializer.Serialize(
+                new ApiError("rate_limited", Messages.RateLimited),
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
             token);
     };
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
@@ -94,7 +105,9 @@ if (Env("FRIHEIM_OPENAPI", "1") == "1")
 var statusCache = new StatusCache();
 
 app.MapGet("/healthz", () => Results.Json(new { ok = true }))
-    .WithName("Healthz");
+    .WithName("Healthz")
+    .WithSummary("Liveness check")
+    .WithDescription("Returns ok when the API process is up. No dependencies.");
 
 app.MapGet("/api/status", async (ApiConfig c) =>
 {
@@ -115,7 +128,12 @@ app.MapGet("/api/status", async (ApiConfig c) =>
         CheckedAtUnix: DateTimeOffset.UtcNow.ToUnixTimeSeconds());
     statusCache.Set(body);
     return Results.Json(body);
-}).WithName("GetStatus");
+})
+    .WithName("GetStatus")
+    .WithSummary("Server status")
+    .WithDescription("Online state from login/character/map TCP probes, players online "
+        + "from a read-only database count when configured (null otherwise, never "
+        + "invented), plus the packetver and data pin.");
 
 app.MapGet("/api/news", async (ApiConfig c) =>
 {
@@ -130,7 +148,11 @@ app.MapGet("/api/news", async (ApiConfig c) =>
     }
     catch { /* honest empty list, never a stack trace to the site */ }
     return Results.Json(new { items });
-}).WithName("GetNews");
+})
+    .WithName("GetNews")
+    .WithSummary("News and changelog")
+    .WithDescription("News items from Friheim's own news.json, newest content as "
+        + "published there. An unreadable file yields an honest empty list.");
 
 // Registration contract. Deliberately not wired to the database yet:
 // opening registration needs captcha/email verification, a dedicated
@@ -143,18 +165,21 @@ app.MapPost("/api/register", (RegisterRequest req) =>
         !Validation.ValidPassword(req.Password))
     {
         return Results.Json(new ApiError(
-            "invalid_request",
-            "Utilizador 4-23 caracteres (letras, números, _ ou -), email válido e palavra-passe com 8+ caracteres."),
+            "invalid_request", Messages.InvalidRegisterRequest),
             statusCode: StatusCodes.Status400BadRequest);
     }
     return Results.Json(new ApiError(
-        "registration_manual",
-        "O registo online ainda não está aberto. Nesta fase de testers fechados, as contas são criadas manualmente pela equipa Friheim."),
+        "registration_manual", Messages.RegistrationManual),
         statusCode: StatusCodes.Status501NotImplemented);
-}).WithName("Register");
+})
+    .WithName("Register")
+    .WithSummary("Register an account (contract only)")
+    .WithDescription("Validates the request shape, then answers 501: online "
+        + "registration is not open yet and accounts are created manually in "
+        + "the closed-testers phase. Nothing is written to the database.");
 
 app.MapFallback(() => Results.Json(
-    new ApiError("not_found", "Endpoint não existe."),
+    new ApiError("not_found", Messages.NotFound),
     statusCode: StatusCodes.Status404NotFound));
 
 Console.Error.WriteLine(
@@ -214,7 +239,7 @@ record ServerStatus(
     bool MapOnline, long? PlayersOnline, string Packetver, string DataPin,
     long CheckedAtUnix);
 
-record NewsItem(string Date, string Title, string Body, string Tag = "notícias");
+record NewsItem(string Date, string Title, string Body, string Tag = Messages.DefaultNewsTag);
 record RegisterRequest(string? Username, string? Email, string? Password);
 record ApiError(string Error, string Message);
 
