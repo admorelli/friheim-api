@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-25",
+    "tag": "server",
+    "title": "Pure rates fixed, account security and encrypted channel proven locally",
+    "body": "Midgard Pure now runs at fixed 3x base/job/quest EXP, 2x common drops and 1x cards. Swift (10x) and Storm (50x) are planned profiles, not open servers. Boosters are earned by playing within a weekly allowance, personal EXP/drop bonuses are capped, cards are immune to drop boosters, and rate is never sold.\n\nIn local proof, not public yet: a read-only account panel with Argon2id password hashing and optional Google/Discord account creation flow, plus a TLS 1.3 gateway with certificate pinning and single-use launcher tokens so the game client never receives a password. Launcher sign-in and window fixes are still in progress. Closed testing remains by invitation, online registration is not open, and no opening date is promised."
+  },
+  {
+    "date": "2026-12-25",
     "tag": "site",
     "title": "Friheim site is live, launcher readying for closed testers",
     "body": "The Friheim website is now live on GitHub Pages, English-first, with a light and dark theme. It is presentation only: no database behind it, no invented numbers, and status stays honestly unavailable until a public API exists.\n\nThe launcher now does the work on its own: open it and it checks the signed manifest, downloads what is missing with visible progress and activates Play — no Setup button to manage. A Play startup failure caused by a too-new glibc in the client build is fixed; distribution builds now come from an old-glibc container.\n\nOne clarification on pace: you choose the server, never a rate — each server's XP rate is fixed, set by Friheim and the same for everyone. Closed testing by invitation is in preparation. Online registration is not open yet and tester accounts are created manually — openings will be announced here, with no promised dates."
