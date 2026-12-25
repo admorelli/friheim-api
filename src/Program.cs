@@ -58,7 +58,13 @@ var cfg = new ApiConfig(
     // through FRIHEIM_REALMS_JSON (environment only, never committed)
     // to provision shadow accounts and mint realm-bound tickets.
     AuthEnabled: Env("FRIHEIM_AUTH_MODE", "global") != "disabled",
-    Realms: RealmConfig.Parse(Environment.GetEnvironmentVariable("FRIHEIM_REALMS_JSON")));
+    Realms: RealmConfig.Parse(Environment.GetEnvironmentVariable("FRIHEIM_REALMS_JSON")),
+    // Registration without SSO (Allan, 2026-12-25): closed by
+    // default; the local testers stack sets local (honeypot + rate
+    // limit, honest captcha placeholder, immediate sign-in); public
+    // requires a Turnstile secret and fails closed without one.
+    RegistrationMode: Env("FRIHEIM_REGISTRATION_MODE", "closed").ToLowerInvariant(),
+    CaptchaSecret: Environment.GetEnvironmentVariable("FRIHEIM_CAPTCHA_SECRET") ?? "");
 
 builder.WebHost.ConfigureKestrel(o =>
 {
@@ -176,33 +182,10 @@ app.MapGet("/api/news", async (ApiConfig c) =>
     .WithDescription("News items from Friheim's own news.json, newest content as "
         + "published there. An unreadable file yields an honest empty list.");
 
-// Registration contract. Deliberately not wired to the database yet:
-// opening registration needs captcha/email verification, a dedicated
-// write-only DB user, password hashing compatible with rAthena and a
-// decision from Allan. Until then: validate shape, answer honestly.
-app.MapPost("/api/register", (RegisterRequest req) =>
-{
-    if (!Validation.ValidUsername(req.Username) ||
-        !Validation.ValidEmail(req.Email) ||
-        !Validation.ValidPassword(req.Password))
-    {
-        return Results.Json(new ApiError(
-            "invalid_request", Messages.InvalidRegisterRequest),
-            statusCode: StatusCodes.Status400BadRequest);
-    }
-    return Results.Json(new ApiError(
-        "registration_manual", Messages.RegistrationManual),
-        statusCode: StatusCodes.Status501NotImplemented);
-})
-    .WithName("Register")
-    .WithSummary("Register an account (contract only)")
-    .WithDescription("Validates the request shape, then answers 501: online "
-        + "registration is not open yet and accounts are created manually in "
-        + "the closed-testers phase. Nothing is written to the database.");
-
 if (cfg.AuthEnabled)
 {
     PanelAuth.Map(app, cfg);
+    Registration.Map(app, cfg);
     Sso.Map(app, cfg);
 }
 else
@@ -267,7 +250,8 @@ public record ApiConfig(
     string[] CorsOrigins, int RateLimitPerMin, string DatabaseUrl,
     string PanelDatabaseUrl, bool MigrateLegacy, bool CookieSecure,
     string GoogleClientId, string DiscordClientId, bool SsoTestProvider,
-    bool AuthEnabled, RealmConfig[] Realms);
+    bool AuthEnabled, RealmConfig[] Realms,
+    string RegistrationMode, string CaptchaSecret);
 
 record ServerStatus(
     string Server, bool Online, bool LoginOnline, bool CharOnline,
@@ -275,7 +259,6 @@ record ServerStatus(
     long CheckedAtUnix);
 
 record NewsItem(string Date, string Title, string Body, string Tag = Messages.DefaultNewsTag);
-record RegisterRequest(string? Username, string? Email, string? Password);
 public record ApiError(string Error, string Message);
 
 sealed class StatusCache

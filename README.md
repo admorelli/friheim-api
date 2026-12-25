@@ -14,9 +14,9 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
   The site/browser never receives DB credentials and DB ports are
   never published to it.
 - **Least privilege:** the API database user is SELECT-only for
-  status/rankings. A future register endpoint gets its own strict
-  write user, captcha/email verification and rAthena-compatible
-  password hashing before it is wired up.
+  status/rankings; account writes use the narrow panel grants in
+  `db/panel-grants.sql`. Passwords are Argon2id PHC hashes in
+  `friheim_account_auth`; `login.user_pass` stays empty.
 - **No Node/TypeScript, no public gRPC** (Allan, 2026-12-25): C# is
   the maintenance stack for this component; REST/JSON is the contract
   (mirrored in `friheim-site/src/lib/types.ts`).
@@ -32,7 +32,9 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
 | `GET /healthz` | Liveness, no dependencies |
 | `GET /api/status` | Online (login/char/map TCP probe), players online (read-only DB count when configured), packetver/data pin |
 | `GET /api/news` | News/changelog from our own `news.json` |
-| `POST /api/register` | Contract only: validates, then `501` — registration is manual in the closed-testers phase |
+| `GET /api/register/config` | Registration availability/mode for site and launcher UI |
+| `POST /api/register` | Create the global account without SSO (username/email/password, Argon2id, immediate session). Mode via `FRIHEIM_REGISTRATION_MODE`: `closed` (default, `501`), `local` (testers: honeypot + fill time + 5/IP/hour, honest captcha placeholder, no mail sent), `public` (Turnstile token verified server-side, fails closed without `FRIHEIM_CAPTCHA_SECRET`) |
+| `POST /api/auth/verify-email` | Single-use email token check; prepared only — no sender configured, no mail is faked |
 | `POST /api/auth/login` / `logout` | Global account sign-in (one account for launcher, site, panel and every realm) |
 | `GET /api/me`, `/api/me/realms`, `/api/me/characters?realm=` | Account, realm summaries, per-realm characters |
 | `POST /api/auth/game-ticket` `{"realm":...}` | Single-use ticket minted in the selected realm's database only |

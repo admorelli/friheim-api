@@ -12,10 +12,19 @@ public static class Messages
         "Too many requests. Wait a minute and try again.";
 
     public const string InvalidRegisterRequest =
-        "Username of 4-23 characters (letters, numbers, _ or -), a valid email and a password of 8+ characters.";
+        "Username of 4-23 characters (letters, numbers, _ or -), a valid email, a password of 10+ characters that is not your username, and acceptance of the server rules.";
 
     public const string RegistrationManual =
         "Online registration is not open yet. In this closed-testers phase, accounts are created manually by the Friheim team.";
+
+    public const string RegistrationThrottled =
+        "Too many registration attempts from this connection. Wait an hour and try again.";
+    public const string CaptchaRequired =
+        "A captcha check is required before this account can be created.";
+    public const string EmailInUse =
+        "An account already uses this email. Sign in instead, or use a different email.";
+    public const string EmailVerificationInvalid =
+        "That email verification link is invalid or expired.";
 
     public const string NotFound =
         "Endpoint does not exist.";

@@ -6,9 +6,13 @@ between the website and MariaDB/game server.
 ## Hard boundaries
 
 - **Only this component talks to the database**, with a
-  least-privilege user: SELECT-only for status/rankings. Writes need
-  their own strict user, validation, rate limiting and a decision
-  from Allan before wiring (registration is contract-only today).
+  least-privilege user: SELECT-only for status/rankings, narrow
+  column grants for account writes (`db/panel-grants.sql`).
+  Registration without SSO (Allan, 2026-12-25) is mode-gated
+  (`FRIHEIM_REGISTRATION_MODE`): `closed` by default, `local` for
+  testers with an honest captcha placeholder (honeypot + rate limit,
+  never a fake widget, no mail faked), `public` only with a real
+  captcha verified server-side and failing closed without its secret.
 - No Node/TypeScript, no public gRPC (Allan, 2026-12-25). C# is the
   maintenance stack here; REST/JSON + OpenAPI is the contract,
   mirrored in `friheim-site/src/lib/types.ts`.

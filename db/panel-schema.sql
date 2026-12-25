@@ -82,3 +82,16 @@ CREATE TABLE IF NOT EXISTS friheim_realm_account (
   PRIMARY KEY (global_account_id, realm),
   UNIQUE KEY uq_realm_account (realm, realm_account_id)
 ) ENGINE=InnoDB;
+
+-- Email verification, prepared 2026-12-25: registration records a
+-- pending row; no mail is sent until a sender is configured (the API
+-- answers emailVerificationSent=false and never fakes a send). A
+-- future sender stores only the SHA-256 hash of its single-use token.
+CREATE TABLE IF NOT EXISTS friheim_email_verification (
+  account_id BIGINT NOT NULL PRIMARY KEY,
+  email VARCHAR(255) NOT NULL DEFAULT '',
+  token_hash CHAR(64) NULL,
+  expires_at TIMESTAMP NULL,
+  verified_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;

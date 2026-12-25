@@ -40,6 +40,8 @@ public static class GlobalAccount
         IResult Disabled() => Results.Json(
             new ApiError("use_global_account", Messages.UseGlobalAccount),
             statusCode: StatusCodes.Status410Gone);
+        app.MapMethods("/api/register", new[] { "GET", "POST" }, Disabled);
+        app.MapMethods("/api/register/{**path}", new[] { "GET", "POST" }, Disabled);
         app.MapMethods("/api/auth/{**path}", new[] { "GET", "POST" }, Disabled);
         app.MapMethods("/api/me", new[] { "GET", "POST" }, Disabled);
         app.MapMethods("/api/me/{**path}", new[] { "GET", "POST" }, Disabled);

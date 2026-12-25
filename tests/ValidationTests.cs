@@ -37,3 +37,27 @@ public class MessagesTests
         Assert.Equal("news", Messages.DefaultNewsTag);
     }
 }
+
+public class RegistrationValidationTests
+{
+    [Theory]
+    [InlineData("tester@example.invalid", true)]
+    [InlineData("a-very-long-local-part-for-login@example.invalid", false)] // login.email varchar(39)
+    public void RegisterEmailRules(string input, bool expected) =>
+        Assert.Equal(expected, Validation.ValidRegisterEmail(input));
+
+    [Theory]
+    [InlineData("correct-horse-9", "tester1", true)]
+    [InlineData("short9", "tester1", false)]
+    [InlineData("Tester1", "tester1", false)] // password == username (and short)
+    [InlineData("password123", "tester1", false)]
+    public void RegisterPasswordRules(string password, string username, bool expected) =>
+        Assert.Equal(expected, Validation.ValidRegisterPassword(password, username));
+
+    [Theory]
+    [InlineData("admin", true)]
+    [InlineData("Friheim", true)]
+    [InlineData("tester1", false)]
+    public void ReservedUsernames(string input, bool expected) =>
+        Assert.Equal(expected, Validation.ReservedUsername(input));
+}

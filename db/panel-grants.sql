@@ -12,4 +12,12 @@ GRANT SELECT, INSERT, DELETE ON ragnarok.friheim_panel_session TO 'friheim_panel
 GRANT INSERT ON ragnarok.friheim_panel_audit TO 'friheim_panel'@'%';
 GRANT SELECT ON ragnarok.friheim_allowance TO 'friheim_panel'@'%';
 GRANT SELECT, INSERT, DELETE ON ragnarok.friheim_game_ticket TO 'friheim_panel'@'%';
+-- Registration without SSO (Allan, 2026-12-25): the global API is the
+-- only writer; narrow column grants, no UPDATE/DELETE on login except
+-- the compensating delete of a just-created row without a hash.
+GRANT INSERT (userid, user_pass, sex, email, group_id, character_slots)
+  ON ragnarok.login TO 'friheim_panel'@'%';
+GRANT DELETE ON ragnarok.login TO 'friheim_panel'@'%';
+GRANT SELECT, INSERT, UPDATE ON ragnarok.friheim_email_verification TO 'friheim_panel'@'%';
+GRANT SELECT, INSERT ON ragnarok.friheim_realm_account TO 'friheim_panel'@'%';
 FLUSH PRIVILEGES;
