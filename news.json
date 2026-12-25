@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-25",
+    "tag": "site",
+    "title": "This site is now the development log",
+    "body": "GitHub Pages now shows development news and links to the public code and releases — nothing else. The full website, account panel included, is hosted separately, same-origin with the API, so sign-in cookies stay httpOnly and no password ever touches a static host. There is no sign-in and no live status on this page, by design: a static host cannot do either honestly.\n\nClosed testing by invitation continues; online registration is not open yet and no opening date is promised."
+  },
+  {
+    "date": "2026-12-25",
     "tag": "server",
     "title": "Pure rates fixed, account security and encrypted channel proven locally",
     "body": "Midgard Pure now runs at fixed 3x base/job/quest EXP, 2x common drops and 1x cards. Swift (10x) and Storm (50x) are planned profiles, not open servers. Boosters are earned by playing within a weekly allowance, personal EXP/drop bonuses are capped, cards are immune to drop boosters, and rate is never sold.\n\nIn local proof, not public yet: a read-only account panel with Argon2id password hashing and optional Google/Discord account creation flow, plus a TLS 1.3 gateway with certificate pinning and single-use launcher tokens so the game client never receives a password. Launcher sign-in and window fixes are still in progress. Closed testing remains by invitation, online registration is not open, and no opening date is promised."
