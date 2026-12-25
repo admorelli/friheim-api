@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-25",
+    "tag": "server",
+    "title": "One TLS gateway for every realm, three realms running locally",
+    "body": "Pure (3x), Swift (10x) and Storm (50x) now run side by side locally, one launcher and one client for all three, with one global account and characters kept apart per realm. Registration works without SSO in the launcher and the local panel.\n\nAll game traffic can now go through a single TLS gateway: login, character and map on three gateway ports, realm and ticket inside TLS, certificate pinning, and the realm backends hidden behind it — only the gateway would face the internet. Proven locally on all three realms with a disposable account, replay rejected. Client and launcher builds with the gateway are published to the local patch server.\n\nAlso fixed today: inventory and quest windows, NPC dialog wrapping, persistent autoloot for normal players, a warper with Eden Group HQ, a job changer, and multi-level-up on Swift/Storm so high rates never eat your EXP. Closed testing remains by invitation, nothing here is public yet, and no opening date is promised."
+  },
+  {
+    "date": "2026-12-25",
     "tag": "site",
     "title": "This site is now the development log",
     "body": "GitHub Pages now shows development news and links to the public code and releases — nothing else. The full website, account panel included, is hosted separately, same-origin with the API, so sign-in cookies stay httpOnly and no password ever touches a static host. There is no sign-in and no live status on this page, by design: a static host cannot do either honestly.\n\nClosed testing by invitation continues; online registration is not open yet and no opening date is promised."
