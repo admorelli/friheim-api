@@ -1,13 +1,16 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using MySqlConnector;
 
 namespace Friheim.Api;
 
 /// <summary>
-/// Read-only control panel backend (MVP, Allan 2026-12-25): one
-/// account for game and site. Passwords are Argon2id PHC hashes in
+/// Global account + read-only control panel backend (Allan
+/// 2026-12-25): one Friheim account for launcher, site, panel and
+/// every realm; the realm is chosen after sign-in, before the game
+/// ticket is minted (see GlobalAccount). Passwords are Argon2id PHC hashes in
 /// friheim_account_auth, verified here and by the patched rAthena
 /// login-server (libargon2). Legacy plain-text rows migrate on first
 /// successful panel login only when FRIHEIM_PANEL_MIGRATE_LEGACY=1,
@@ -105,7 +108,12 @@ public static class PanelAuth
                     ("@ip", ip), ("@ua", Truncate(http.Request.Headers.UserAgent.ToString(), 255)));
                 await Audit(conn, accountId, "login_ok", ip);
                 http.Response.Cookies.Append(CookieName, token, CookieOptions(cfg, SessionLifetime));
-                return Results.Json(new { username, email, groupId });
+                return Results.Json(new
+                {
+                    username, email, groupId,
+                    realms = GlobalAccount.Realms(cfg)
+                        .Select(r => new { id = r.Id, name = r.Name }).ToArray(),
+                });
             }
             catch (MySqlException)
             {
@@ -124,9 +132,7 @@ public static class PanelAuth
                 {
                     await using var conn = new MySqlConnection(cfg.PanelDatabaseUrl);
                     await conn.OpenAsync();
-                    await Exec(conn, null,
-                        "DELETE FROM friheim_game_ticket WHERE account_id = @id AND used_at IS NULL",
-                        ("@id", accountId.Value));
+                    await GlobalAccount.RevokeAllTickets(cfg, accountId.Value);
                     await Exec(conn, null,
                         "DELETE FROM friheim_panel_session WHERE token_hash = @th",
                         ("@th", TokenHash(Cookie(http))));
@@ -139,32 +145,37 @@ public static class PanelAuth
         }).WithName("PanelLogout");
 
 
+        // Realm is selected after the single global sign-in, before
+        // the ticket exists: the ticket is minted in that realm's
+        // database only. No body means the home realm (older
+        // launchers), never a per-realm sign-in.
         app.MapPost("/api/auth/game-ticket", async (HttpContext http) =>
         {
             if (!HasPanelHeader(http))
                 return Error("csrf", Messages.PanelCsrf, 403);
             var accountId = await SessionAccount(cfg, http);
             if (accountId is null) return Error("unauthorized", Messages.PanelUnauthorized, 401);
+            var realmId = await RequestedRealm(http);
+            var realm = RealmConfig.Find(GlobalAccount.Realms(cfg), realmId);
+            if (realm is null) return Error("unknown_realm", Messages.UnknownRealm, 400);
             try
             {
-                await using var conn = new MySqlConnection(cfg.PanelDatabaseUrl);
-                await conn.OpenAsync();
-                await Exec(conn, null,
-                    "DELETE FROM friheim_game_ticket WHERE account_id = @id AND used_at IS NULL",
-                    ("@id", accountId.Value));
-                var ticket = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
-                    .Replace("+", "-").Replace("/", "_").TrimEnd('=');
-                var expires = DateTime.UtcNow.AddMinutes(2);
-                await Exec(conn, null,
-                    "INSERT INTO friheim_game_ticket (ticket_hash, account_id, session_token_hash, ip, expires_at) " +
-                    "VALUES (@th, @id, @sh, @ip, @exp)",
-                    ("@th", TokenHash(ticket)), ("@id", accountId.Value),
-                    ("@sh", TokenHash(Cookie(http))), ("@ip", ClientIp(http)), ("@exp", expires));
-                await Audit(conn, accountId, "game_ticket_issued", ClientIp(http));
-                return Results.Json(new { ticket, expiresAt = expires.ToString("o") });
+                var (ticket, expires) = await GlobalAccount.MintTicket(
+                    cfg, accountId.Value, realm,
+                    TokenHash(Cookie(http)), ClientIp(http));
+                return Results.Json(new
+                {
+                    ticket,
+                    realm = realm.Id,
+                    expiresAt = expires.ToString("o"),
+                });
+            }
+            catch (GlobalAccount.RealmConflictException)
+            {
+                return Error("realm_account_conflict", Messages.RealmAccountConflict, 409);
             }
             catch (MySqlException) { return Error("panel_unavailable", Messages.PanelUnavailable, 503); }
-        }).WithName("GameTicket").WithSummary("Issue a single-use game login ticket");
+        }).WithName("GameTicket").WithSummary("Issue a single-use game login ticket for the selected realm");
 
         app.MapGet("/api/me", async (HttpContext http) =>
         {
@@ -180,43 +191,54 @@ public static class PanelAuth
                 await using var reader = await cmd.ExecuteReaderAsync();
                 if (!await reader.ReadAsync())
                     return Error("unauthorized", Messages.PanelUnauthorized, 401);
+                var username = reader.GetString(0);
+                var email = reader.IsDBNull(1) ? "" : reader.GetString(1);
+                var groupId = reader.GetInt64(2);
+                var loginCount = reader.GetInt64(3);
+                var lastLogin = reader.IsDBNull(4) ? null : reader.GetValue(4)?.ToString();
                 return Results.Json(new
                 {
-                    username = reader.GetString(0),
-                    email = reader.IsDBNull(1) ? "" : reader.GetString(1),
-                    groupId = reader.GetInt64(2),
-                    loginCount = reader.GetInt64(3),
-                    lastLogin = reader.IsDBNull(4) ? null : reader.GetValue(4)?.ToString(),
+                    username,
+                    email,
+                    groupId,
+                    loginCount,
+                    lastLogin,
+                    realms = await GlobalAccount.RealmSummaries(cfg, accountId.Value),
                 });
             }
             catch (MySqlException) { return Error("panel_unavailable", Messages.PanelUnavailable, 503); }
         }).WithName("PanelMe");
 
+        app.MapGet("/api/me/realms", async (HttpContext http) =>
+        {
+            var accountId = await SessionAccount(cfg, http);
+            if (accountId is null) return Error("unauthorized", Messages.PanelUnauthorized, 401);
+            return Results.Json(new
+            {
+                realms = await GlobalAccount.RealmSummaries(cfg, accountId.Value),
+            });
+        }).WithName("PanelRealms");
+
+        // Characters belong to one realm; the global session reads
+        // the selected realm only. Not provisioned yet is an empty
+        // list, never another realm's characters.
         app.MapGet("/api/me/characters", async (HttpContext http) =>
         {
             var accountId = await SessionAccount(cfg, http);
             if (accountId is null) return Error("unauthorized", Messages.PanelUnauthorized, 401);
+            var realm = RealmConfig.Find(
+                GlobalAccount.Realms(cfg), http.Request.Query["realm"].ToString());
+            if (realm is null) return Error("unknown_realm", Messages.UnknownRealm, 400);
             try
             {
-                await using var conn = new MySqlConnection(cfg.PanelDatabaseUrl);
-                await conn.OpenAsync();
-                await using var cmd = new MySqlCommand(
-                    "SELECT name, class, base_level, job_level, last_map, online FROM `char` " +
-                    "WHERE account_id = @id ORDER BY char_num", conn);
-                cmd.Parameters.AddWithValue("@id", accountId.Value);
-                var chars = new List<object>();
-                await using var reader = await cmd.ExecuteReaderAsync();
-                while (await reader.ReadAsync())
-                    chars.Add(new
-                    {
-                        name = reader.GetString(0),
-                        classId = reader.GetInt64(1),
-                        baseLevel = reader.GetInt64(2),
-                        jobLevel = reader.GetInt64(3),
-                        map = reader.IsDBNull(4) ? "" : reader.GetString(4),
-                        online = reader.GetInt64(5) != 0,
-                    });
-                return Results.Json(new { characters = chars });
+                var (provisioned, chars) = await GlobalAccount.RealmCharacters(
+                    cfg, accountId.Value, realm);
+                return Results.Json(new
+                {
+                    realm = realm.Id,
+                    provisioned,
+                    characters = chars,
+                });
             }
             catch (MySqlException) { return Error("panel_unavailable", Messages.PanelUnavailable, 503); }
         }).WithName("PanelCharacters");
@@ -289,6 +311,26 @@ public static class PanelAuth
             // the legacy auction has no client window. No fake data.
             return Error("ah_not_available", Messages.AhNotAvailable, 501);
         }).WithName("PanelAhListings");
+    }
+
+    private static async Task<string?> RequestedRealm(HttpContext http)
+    {
+        if (http.Request.Query.TryGetValue("realm", out var query) &&
+            query.ToString().Length > 0)
+            return query.ToString();
+        try
+        {
+            using var reader = new StreamReader(http.Request.Body);
+            var body = await reader.ReadToEndAsync();
+            if (body.Trim().Length == 0) return null;
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.ValueKind == JsonValueKind.Object &&
+                   doc.RootElement.TryGetProperty("realm", out var realm) &&
+                   realm.ValueKind == JsonValueKind.String
+                ? realm.GetString()
+                : null;
+        }
+        catch (JsonException) { return ""; }
     }
 
     private static async Task<long?> SessionAccount(ApiConfig cfg, HttpContext http)

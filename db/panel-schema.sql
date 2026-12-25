@@ -72,3 +72,13 @@ CREATE TABLE IF NOT EXISTS friheim_game_ticket (
   INDEX idx_game_ticket_account (account_id, expires_at),
   INDEX idx_game_ticket_session (session_token_hash)
 ) ENGINE=InnoDB;
+
+-- Global account realm links: see db/global-account-schema.sql.
+CREATE TABLE IF NOT EXISTS friheim_realm_account (
+  global_account_id BIGINT NOT NULL,
+  realm VARCHAR(32) NOT NULL,
+  realm_account_id BIGINT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (global_account_id, realm),
+  UNIQUE KEY uq_realm_account (realm, realm_account_id)
+) ENGINE=InnoDB;

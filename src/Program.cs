@@ -50,7 +50,15 @@ var cfg = new ApiConfig(
     // local-stack only and must stay off in production.
     GoogleClientId: Env("FRIHEIM_GOOGLE_CLIENT_ID", ""),
     DiscordClientId: Env("FRIHEIM_DISCORD_CLIENT_ID", ""),
-    SsoTestProvider: Env("FRIHEIM_SSO_TEST_PROVIDER", "0") == "1");
+    SsoTestProvider: Env("FRIHEIM_SSO_TEST_PROVIDER", "0") == "1",
+    // Global account (Allan, 2026-12-25): exactly one API instance is
+    // the account API (FRIHEIM_AUTH_MODE=global, the home/Pure realm);
+    // realm APIs run FRIHEIM_AUTH_MODE=disabled and serve status/news
+    // only. The global instance reaches each other realm's database
+    // through FRIHEIM_REALMS_JSON (environment only, never committed)
+    // to provision shadow accounts and mint realm-bound tickets.
+    AuthEnabled: Env("FRIHEIM_AUTH_MODE", "global") != "disabled",
+    Realms: RealmConfig.Parse(Environment.GetEnvironmentVariable("FRIHEIM_REALMS_JSON")));
 
 builder.WebHost.ConfigureKestrel(o =>
 {
@@ -192,8 +200,15 @@ app.MapPost("/api/register", (RegisterRequest req) =>
         + "registration is not open yet and accounts are created manually in "
         + "the closed-testers phase. Nothing is written to the database.");
 
-PanelAuth.Map(app, cfg);
-Sso.Map(app, cfg);
+if (cfg.AuthEnabled)
+{
+    PanelAuth.Map(app, cfg);
+    Sso.Map(app, cfg);
+}
+else
+{
+    GlobalAccount.MapAuthDisabled(app);
+}
 
 app.MapFallback(() => Results.Json(
     new ApiError("not_found", Messages.NotFound),
@@ -251,7 +266,8 @@ public record ApiConfig(
     string ServerName, string Packetver, string DataPin, string NewsPath,
     string[] CorsOrigins, int RateLimitPerMin, string DatabaseUrl,
     string PanelDatabaseUrl, bool MigrateLegacy, bool CookieSecure,
-    string GoogleClientId, string DiscordClientId, bool SsoTestProvider);
+    string GoogleClientId, string DiscordClientId, bool SsoTestProvider,
+    bool AuthEnabled, RealmConfig[] Realms);
 
 record ServerStatus(
     string Server, bool Online, bool LoginOnline, bool CharOnline,

@@ -30,6 +30,12 @@ public static class Messages
         "The account panel is unavailable right now. Try again later.";
     public const string PanelCsrf =
         "Request rejected. Reload the panel and try again.";
+    public const string UseGlobalAccount =
+        "Sign in with your Friheim account in the launcher or on the website, then choose a server. There is no separate sign-in per server.";
+    public const string UnknownRealm =
+        "That server does not exist. Choose Pure, Swift or Storm.";
+    public const string RealmAccountConflict =
+        "That username already exists on this server and cannot be linked automatically. Contact the Friheim team.";
     public const string AhNotAvailable =
         "The Auction House is not open yet. It will replace vending once the authoritative server supports it.";
 

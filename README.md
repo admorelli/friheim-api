@@ -33,6 +33,9 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
 | `GET /api/status` | Online (login/char/map TCP probe), players online (read-only DB count when configured), packetver/data pin |
 | `GET /api/news` | News/changelog from our own `news.json` |
 | `POST /api/register` | Contract only: validates, then `501` — registration is manual in the closed-testers phase |
+| `POST /api/auth/login` / `logout` | Global account sign-in (one account for launcher, site, panel and every realm) |
+| `GET /api/me`, `/api/me/realms`, `/api/me/characters?realm=` | Account, realm summaries, per-realm characters |
+| `POST /api/auth/game-ticket` `{"realm":...}` | Single-use ticket minted in the selected realm's database only |
 | `GET /swagger` | OpenAPI UI (disable with `FRIHEIM_OPENAPI=0`) |
 
 Rate-limited per client IP, CORS restricted to the site origins,
@@ -59,3 +62,13 @@ dotnet test tests/Friheim.Api.Tests.csproj
 ```
 
 Prepared with AI assistance (Muse) and reviewed by the author.
+
+## Global account
+
+One sign-in, realm chosen before the ticket (Allan, 2026-12-25).
+Exactly one instance runs `FRIHEIM_AUTH_MODE=global` (the home/Pure
+realm) with `FRIHEIM_REALMS_JSON` pointing at the other realm
+databases (environment only); realm instances run
+`FRIHEIM_AUTH_MODE=disabled` and serve status/news only (auth
+answers `410`). See `db/global-account-schema.sql` and the umbrella
+`docs/global-account.md`.
