@@ -1,0 +1,5 @@
+# Keep local build artifacts and secrets out of the image build context.
+**/bin/
+**/obj/
+.env
+*.log
