@@ -20,6 +20,30 @@ public static class Messages
     public const string NotFound =
         "Endpoint does not exist.";
 
+    public const string PanelInvalidCredentials =
+        "Username or password is incorrect.";
+    public const string PanelLoginThrottled =
+        "Too many failed attempts. Wait 15 minutes and try again.";
+    public const string PanelUnauthorized =
+        "Sign in to view your account.";
+    public const string PanelUnavailable =
+        "The account panel is unavailable right now. Try again later.";
+    public const string PanelCsrf =
+        "Request rejected. Reload the panel and try again.";
+    public const string AhNotAvailable =
+        "The Auction House is not open yet. It will replace vending once the authoritative server supports it.";
+
+    public const string SsoNotConfigured =
+        "This sign-in provider is not open yet.";
+    public const string SsoIdentityLinked =
+        "This identity is already linked to an account. Sign in instead.";
+    public const string SsoEmailInUse =
+        "An account already uses this email. Sign in and link this provider from your panel instead of creating a second account.";
+    public const string SsoPendingExpired =
+        "This sign-up link expired. Start again.";
+    public const string UsernameTaken =
+        "That username is taken. Choose another.";
+
     /// <summary>Default tag for news items that arrive without one.</summary>
     public const string DefaultNewsTag = "news";
 }

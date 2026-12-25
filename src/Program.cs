@@ -37,7 +37,20 @@ var cfg = new ApiConfig(
     RateLimitPerMin: int.Parse(Env("FRIHEIM_RATE_LIMIT_PER_MIN", "120")),
     // Read from the environment only. Never logged, never returned,
     // never present in the site container.
-    DatabaseUrl: Environment.GetEnvironmentVariable("FRIHEIM_DATABASE_URL") ?? "");
+    DatabaseUrl: Environment.GetEnvironmentVariable("FRIHEIM_DATABASE_URL") ?? "",
+    // Panel DB login: separate least-privilege user (db/panel-grants.sql).
+    // Falls back to the read-only URL only in the local test stack.
+    PanelDatabaseUrl: Environment.GetEnvironmentVariable("FRIHEIM_PANEL_DATABASE_URL")
+        ?? Environment.GetEnvironmentVariable("FRIHEIM_DATABASE_URL") ?? "",
+    // Enable only after the Argon2id-patched login-server is deployed.
+    MigrateLegacy: Env("FRIHEIM_PANEL_MIGRATE_LEGACY", "0") == "1",
+    CookieSecure: Env("FRIHEIM_COOKIE_SECURE", "0") == "1",
+    // SSO: client ids are public config; secrets come from the vault/
+    // environment only and are never committed. Test provider is
+    // local-stack only and must stay off in production.
+    GoogleClientId: Env("FRIHEIM_GOOGLE_CLIENT_ID", ""),
+    DiscordClientId: Env("FRIHEIM_DISCORD_CLIENT_ID", ""),
+    SsoTestProvider: Env("FRIHEIM_SSO_TEST_PROVIDER", "0") == "1");
 
 builder.WebHost.ConfigureKestrel(o =>
 {
@@ -58,7 +71,8 @@ builder.Services.AddSwaggerGen(o => o.SwaggerDoc("v1", new OpenApiInfo
 builder.Services.AddCors(o => o.AddPolicy("site", p => p
     .WithOrigins(cfg.CorsOrigins)
     .WithMethods("GET", "POST")
-    .WithHeaders("content-type")));
+    .WithHeaders("content-type", "x-friheim-panel")
+    .AllowCredentials()));
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -178,6 +192,9 @@ app.MapPost("/api/register", (RegisterRequest req) =>
         + "registration is not open yet and accounts are created manually in "
         + "the closed-testers phase. Nothing is written to the database.");
 
+PanelAuth.Map(app, cfg);
+Sso.Map(app, cfg);
+
 app.MapFallback(() => Results.Json(
     new ApiError("not_found", Messages.NotFound),
     statusCode: StatusCodes.Status404NotFound));
@@ -229,10 +246,12 @@ static async Task<long?> PlayersOnline(string databaseUrl)
     catch { return null; } // never leak DB errors/credentials to the site
 }
 
-record ApiConfig(
+public record ApiConfig(
     int Port, string GameHost, int LoginPort, int CharPort, int MapPort,
     string ServerName, string Packetver, string DataPin, string NewsPath,
-    string[] CorsOrigins, int RateLimitPerMin, string DatabaseUrl);
+    string[] CorsOrigins, int RateLimitPerMin, string DatabaseUrl,
+    string PanelDatabaseUrl, bool MigrateLegacy, bool CookieSecure,
+    string GoogleClientId, string DiscordClientId, bool SsoTestProvider);
 
 record ServerStatus(
     string Server, bool Online, bool LoginOnline, bool CharOnline,
@@ -241,7 +260,7 @@ record ServerStatus(
 
 record NewsItem(string Date, string Title, string Body, string Tag = Messages.DefaultNewsTag);
 record RegisterRequest(string? Username, string? Email, string? Password);
-record ApiError(string Error, string Message);
+public record ApiError(string Error, string Message);
 
 sealed class StatusCache
 {
