@@ -2,6 +2,12 @@
   {
     "date": "2026-12-26",
     "tag": "server",
+    "title": "Healer blessing on Swift and Storm, not on Pure",
+    "body": "Healing at the city Healer stays free on every realm. On Swift and Storm the Healer now also offers the stock blessing - Increase AGI and Blessing at level 10 for four minutes - for zeny: 1,000 zeny on Swift and 5,000 zeny on Storm, scaled to each realm's drop rate. Pure does not offer it: at vanilla pace buffs stay the role of Acolytes, Priests and consumables. The blessing is bought with in-game zeny only, never real money. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-26",
+    "tag": "server",
     "title": "Stock Warper with level-or-visit unlocks",
     "body": "The Friheim-only teleporter is gone. All three local realms now use the stock rAthena Warper, adapted only for Friheim locks and costs: towns, the first field or dungeon map of each group, and Eden Group HQ, with no guild castles, guild dungeons, instances or special areas. A destination opens when either your character meets its required base level or your account has visited it; either criterion alone is enough, and old warper unlocks are migrated. Trips cost 400-3,000 zeny depending on category and level, and Eden Group HQ costs 500 zeny. Closed testing remains by invitation and nothing here is public yet."
   },
