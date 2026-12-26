@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-26",
+    "tag": "server",
+    "title": "Server updates deploy beside the old server, nobody gets kicked",
+    "body": "Restarting a realm to deploy an update used to disconnect whoever was playing. Updates now deploy blue/green: the new server starts beside the old one on the same realm database, the TLS gateway sends new logins to the new one without restarting itself, and sessions already in game stay on the old one until they log out. The old server is taken down only once it reaches zero characters; it is never killed with players on it, and the same account cannot enter the game on both generations at once. Pure, Swift and Storm all deploy this way from now on; the first switch happens at the next moment the realms are empty, so nobody testing right now is interrupted. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-26",
     "tag": "client",
     "title": "NPC input box anchored to the dialog",
     "body": "The Eden group-name input sat displaced under the dialog: its fixed size left the field and OK crossing the opaque backing over the translucent panel middle, with OK above the field centre and the typed name hanging below the field. The input now takes the dialog width, anchors under it, and keeps field, typed text and OK centred inside the backing, footer included. The fixed client build is published to the local patch server (manifest 2026-12-26.2). Closed testing remains by invitation and nothing here is public yet."
@@ -63,13 +69,13 @@
     "date": "2026-12-25",
     "tag": "server",
     "title": "One TLS gateway for every realm, three realms running locally",
-    "body": "Pure (3x), Swift (10x) and Storm (50x) now run side by side locally, one launcher and one client for all three, with one global account and characters kept apart per realm. Registration works without SSO in the launcher and the local panel.\n\nAll game traffic can now go through a single TLS gateway: login, character and map on three gateway ports, realm and ticket inside TLS, certificate pinning, and the realm backends hidden behind it \u2014 only the gateway would face the internet. Proven locally on all three realms with a disposable account, replay rejected. Client and launcher builds with the gateway are published to the local patch server.\n\nAlso fixed today: inventory and quest windows, NPC dialog wrapping, persistent autoloot for normal players, a warper with Eden Group HQ, a job changer, and multi-level-up on Swift/Storm so high rates never eat your EXP. Closed testing remains by invitation, nothing here is public yet, and no opening date is promised."
+    "body": "Pure (3x), Swift (10x) and Storm (50x) now run side by side locally, one launcher and one client for all three, with one global account and characters kept apart per realm. Registration works without SSO in the launcher and the local panel.\n\nAll game traffic can now go through a single TLS gateway: login, character and map on three gateway ports, realm and ticket inside TLS, certificate pinning, and the realm backends hidden behind it — only the gateway would face the internet. Proven locally on all three realms with a disposable account, replay rejected. Client and launcher builds with the gateway are published to the local patch server.\n\nAlso fixed today: inventory and quest windows, NPC dialog wrapping, persistent autoloot for normal players, a warper with Eden Group HQ, a job changer, and multi-level-up on Swift/Storm so high rates never eat your EXP. Closed testing remains by invitation, nothing here is public yet, and no opening date is promised."
   },
   {
     "date": "2026-12-25",
     "tag": "site",
     "title": "This site is now the development log",
-    "body": "GitHub Pages now shows development news and links to the public code and releases \u2014 nothing else. The full website, account panel included, is hosted separately, same-origin with the API, so sign-in cookies stay httpOnly and no password ever touches a static host. There is no sign-in and no live status on this page, by design: a static host cannot do either honestly.\n\nClosed testing by invitation continues; online registration is not open yet and no opening date is promised."
+    "body": "GitHub Pages now shows development news and links to the public code and releases — nothing else. The full website, account panel included, is hosted separately, same-origin with the API, so sign-in cookies stay httpOnly and no password ever touches a static host. There is no sign-in and no live status on this page, by design: a static host cannot do either honestly.\n\nClosed testing by invitation continues; online registration is not open yet and no opening date is promised."
   },
   {
     "date": "2026-12-25",
@@ -81,7 +87,7 @@
     "date": "2026-12-25",
     "tag": "site",
     "title": "Friheim site is live, launcher readying for closed testers",
-    "body": "The Friheim website is now live on GitHub Pages, English-first, with a light and dark theme. It is presentation only: no database behind it, no invented numbers, and status stays honestly unavailable until a public API exists.\n\nThe launcher now does the work on its own: open it and it checks the signed manifest, downloads what is missing with visible progress and activates Play \u2014 no Setup button to manage. A Play startup failure caused by a too-new glibc in the client build is fixed; distribution builds now come from an old-glibc container.\n\nOne clarification on pace: you choose the server, never a rate \u2014 each server's XP rate is fixed, set by Friheim and the same for everyone. Closed testing by invitation is in preparation. Online registration is not open yet and tester accounts are created manually \u2014 openings will be announced here, with no promised dates."
+    "body": "The Friheim website is now live on GitHub Pages, English-first, with a light and dark theme. It is presentation only: no database behind it, no invented numbers, and status stays honestly unavailable until a public API exists.\n\nThe launcher now does the work on its own: open it and it checks the signed manifest, downloads what is missing with visible progress and activates Play — no Setup button to manage. A Play startup failure caused by a too-new glibc in the client build is fixed; distribution builds now come from an old-glibc container.\n\nOne clarification on pace: you choose the server, never a rate — each server's XP rate is fixed, set by Friheim and the same for everyone. Closed testing by invitation is in preparation. Online registration is not open yet and tester accounts are created manually — openings will be announced here, with no promised dates."
   },
   {
     "date": "2026-12-25",
@@ -93,7 +99,7 @@
     "date": "2026-12-25",
     "tag": "launcher",
     "title": "Our own Flatpak launcher and patch server",
-    "body": "The launcher checks and updates itself from the Friheim patch server, with a signed manifest. Official game data comes from the official source, guided by the launcher and verified by hash \u2014 never redistributed by us."
+    "body": "The launcher checks and updates itself from the Friheim patch server, with a signed manifest. Official game data comes from the official source, guided by the launcher and verified by hash — never redistributed by us."
   },
   {
     "date": "2026-12-25",
