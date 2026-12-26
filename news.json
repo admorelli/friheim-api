@@ -2,6 +2,12 @@
   {
     "date": "2026-12-26",
     "tag": "server",
+    "title": "Warper deep-floor menu no longer gets stuck",
+    "body": "Selecting a deeper dungeon floor at the Warper - Churchyard, Underground 1, and the rest of the Glast Heim submenu on Storm - left the menu stuck open and the character unable to close it. The script engine evaluates both branches of a ternary, so looking up the destination name for a deep floor read index -1, the script died before closing the dialog, and every deep destination failed the same way. The lookup is now a plain if/else. The fix deployed blue/green on Pure, Swift and Storm; a session already in game on the old Storm generation keeps playing untouched and picks up the fix at the next login, and the old generation drains to zero before it is taken down. The same pass repaired the blue/green tooling itself: the gateway bootstrap now runs with an identity that can read its own key and secret, and realm environment copying no longer drops the database credentials. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-26",
+    "tag": "server",
     "title": "Eden gear quests keep up with Swift and Storm",
     "body": "On the faster realms, EXP outran the Eden Group equipment progression: a Storm character could go from Orc Village straight to Einbroch and be too weak for it, because Instructor Ur assigned stages by base level. Eden gear hunting quests now ask for fewer kills where the pace is faster — two thirds of the original counts on Swift, half on Storm, rounded up with a minimum of one — while Pure keeps the original counts exactly. NPC dialog and the quest window show the scaled numbers, and progress already made counts: an active quest at or above the new requirement is complete with no extra kills. On Swift and Storm, Ur's stages also run in order — Comodo, Glast Heim, Einbroch, then the Ice Dungeon — and a character previously sent ahead by level restarts at Comodo when they next talk to Ur, so the equipment keeps up. The update deploys blue/green at the next moment the realms are empty, so nobody playing is kicked. Closed testing remains by invitation and nothing here is public yet."
   },
