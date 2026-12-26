@@ -2,6 +2,12 @@
   {
     "date": "2026-12-26",
     "tag": "server",
+    "title": "Eden gear quests keep up with Swift and Storm",
+    "body": "On the faster realms, EXP outran the Eden Group equipment progression: a Storm character could go from Orc Village straight to Einbroch and be too weak for it, because Instructor Ur assigned stages by base level. Eden gear hunting quests now ask for fewer kills where the pace is faster — two thirds of the original counts on Swift, half on Storm, rounded up with a minimum of one — while Pure keeps the original counts exactly. NPC dialog and the quest window show the scaled numbers, and progress already made counts: an active quest at or above the new requirement is complete with no extra kills. On Swift and Storm, Ur's stages also run in order — Comodo, Glast Heim, Einbroch, then the Ice Dungeon — and a character previously sent ahead by level restarts at Comodo when they next talk to Ur, so the equipment keeps up. The update deploys blue/green at the next moment the realms are empty, so nobody playing is kicked. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-26",
+    "tag": "server",
     "title": "Server updates deploy beside the old server, nobody gets kicked",
     "body": "Restarting a realm to deploy an update used to disconnect whoever was playing. Updates now deploy blue/green: the new server starts beside the old one on the same realm database, the TLS gateway sends new logins to the new one without restarting itself, and sessions already in game stay on the old one until they log out. The old server is taken down only once it reaches zero characters; it is never killed with players on it, and the same account cannot enter the game on both generations at once. Pure, Swift and Storm all deploy this way from now on; the first switch happens at the next moment the realms are empty, so nobody testing right now is interrupted. Closed testing remains by invitation and nothing here is public yet."
   },
