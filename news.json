@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-26",
+    "tag": "server",
+    "title": "Stock Warper with level-or-visit unlocks",
+    "body": "The Friheim-only teleporter is gone. All three local realms now use the stock rAthena Warper, adapted only for Friheim locks and costs: towns, the first field or dungeon map of each group, and Eden Group HQ, with no guild castles, guild dungeons, instances or special areas. A destination opens when either your character meets its required base level or your account has visited it; either criterion alone is enough, and old warper unlocks are migrated. Trips cost 400-3,000 zeny depending on category and level, and Eden Group HQ costs 500 zeny. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-26",
     "tag": "site",
     "title": "Local registration panel fixed",
     "body": "Account creation looked inactive in the local panel even though registration was enabled in local testers mode: recreating the Pure API container had dropped the manual api-pure network alias, so the site proxy returned 502. The proxy now uses the stable friheim-main-api container name, registration was proven end to end with a disposable account that was deleted afterwards, and public registration remains closed until captcha and email verification are ready. Closed testing remains by invitation and nothing here is public yet."
