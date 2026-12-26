@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-26",
+    "tag": "launcher",
+    "title": "Old launcher configs now find the gateway by themselves",
+    "body": "A launcher config copied before the TLS gateway existed had no web.gateway block, so Play dialed the old direct backend ports - which blue/green backends no longer publish - and every realm failed to connect. Launcher 0.4.9 fixes this permanently: on the local stack, a config without web.gateway now falls back to the built-in local gateway defaults with no environment variable needed, and the Flatpak wrapper migrates the config file itself, keeping a backup. The update arrives by launcher auto-update on next start; production configs still carry web.gateway explicitly and get no defaults. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-26",
     "tag": "server",
     "title": "Warper deep-floor menu no longer gets stuck",
     "body": "Selecting a deeper dungeon floor at the Warper - Churchyard, Underground 1, and the rest of the Glast Heim submenu on Storm - left the menu stuck open and the character unable to close it. The script engine evaluates both branches of a ternary, so looking up the destination name for a deep floor read index -1, the script died before closing the dialog, and every deep destination failed the same way. The lookup is now a plain if/else. The fix deployed blue/green on Pure, Swift and Storm; a session already in game on the old Storm generation keeps playing untouched and picks up the fix at the next login, and the old generation drains to zero before it is taken down. The same pass repaired the blue/green tooling itself: the gateway bootstrap now runs with an identity that can read its own key and secret, and realm environment copying no longer drops the database credentials. Closed testing remains by invitation and nothing here is public yet."
