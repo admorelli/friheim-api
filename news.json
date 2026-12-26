@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-26",
+    "tag": "site",
+    "title": "Local registration panel fixed",
+    "body": "Account creation looked inactive in the local panel even though registration was enabled in local testers mode: recreating the Pure API container had dropped the manual api-pure network alias, so the site proxy returned 502. The proxy now uses the stable friheim-main-api container name, registration was proven end to end with a disposable account that was deleted afterwards, and public registration remains closed until captcha and email verification are ready. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-26",
     "tag": "server",
     "title": "A healer in every city",
     "body": "The stock rAthena healer NPC is now enabled on all three local realms: find the Healer in every city for a free full HP and SP restore. No buffs are included, so support classes keep their role. Closed testing remains by invitation and nothing here is public yet."
