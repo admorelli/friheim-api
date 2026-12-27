@@ -67,6 +67,10 @@ public static class Messages
         "Enter this server in game once first, so your account exists there.";
     public const string AhBusy =
         "The Auction House is busy with another trade. Nothing was charged; try again.";
+    public const string AhCurrencyInGameOnly =
+        "This price is not in zeny, so it cannot be paid from the website or launcher yet. Trade it in game with @ah, where your items and credits are checked live. Nothing was charged.";
+    public const string AhInvalidCurrency =
+        "That Auction House unit does not exist. Choose zeny, a barter item, episode coins/tokens, valuables, Blessings, credits or cosmetics.";
 
     public const string SsoNotConfigured =
         "This sign-in provider is not open yet.";

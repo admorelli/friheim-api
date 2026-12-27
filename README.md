@@ -37,7 +37,8 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
 | `POST /api/auth/verify-email` | Single-use email token check; prepared only — no sender configured, no mail is faked |
 | `POST /api/auth/login` / `logout` | Global account sign-in (one account for launcher, site, panel and every realm) |
 | `GET /api/me`, `/api/me/realms`, `/api/me/characters?realm=` | Account, realm summaries, per-realm characters |
-| `GET /api/ah/listings?realm=&q=` / `orders` | Auction House browse/search (item ID or seller/buyer name) and active buy orders, per realm |
+| `GET /api/ah/currencies?realm=` | Auction House price units (zeny, barter item, episode coins/tokens, valuables, Blessings, credits earned in game) and segments (cosmetics separate) |
+| `GET /api/ah/listings?realm=&q=&currency=` / `orders` | Auction House browse/search (item ID or seller/buyer name) and active buy orders, per realm, filterable by price unit (`zeny`, `barter`, `item:<id>`, `episode`, `episode-coin`, `episode-token`, `valuable`, `blessings`, `credits`, `cosmetics`, or an exact unit id) |
 | `GET /api/ah/mine?realm=` / `claims` / `history` / `characters` | My listings + buy orders, uncollected claims, trade history, characters with zeny |
 | `POST /api/ah/listings/{id}/buy?realm=` | Buy from a listing; the paying character must be offline, the item and the seller's proceeds (5% tax) land in Claims |
 | `POST /api/ah/listings/{id}/cancel?realm=` / `orders/{id}/cancel` | Cancel my listing/buy order; escrow returns through Claims |
@@ -104,6 +105,33 @@ the live inventory/zeny of an online character and stay in game
 Item/card names are Gravity data: the API returns IDs, refine,
 cards, grade and random options only; names are shown in game.
 Narrow grants: `db/auction-house-grants.sql`, per realm database.
+
+Multi-unit prices (Allan, 2026-12-27): a price is an amount of
+one unit — zeny, a barter item (`item:<id>`, quantity per unit),
+episode coins/tokens or other valuables, Blessings, or credits
+earned through gameplay (never bought power). Cosmetics are a
+separate segment. Every listing/order/claim/history row carries
+`currency {id,kind,label,itemId,webBuy,inGameOnly}` and
+`segment`; listings/orders/mine/history filter with
+`?currency=`. The catalog (`GET /api/ah/currencies`) is
+extensible: new unit ids from the in-game server (for example
+`episode-coin-<episode>`) pass through with a derived kind/label
+so site and launcher render/filter them without a rebuild.
+Escrow tables carry `currency_code` (server catalogue in
+`friheim_ah_currency`: `blacksmith_blessing`, episode coins
+such as `mora_coin`, badges, valuables, `earned_credit`,
+`cosmetic_credit`, generic `barter_<item id>`; the catalogue
+table is read when present so new units need no rebuild, and
+item-backed units are labelled by item ID only). Aliases
+`currency` / `price_currency` / `unit` and
+`currency_item_id` / `segment` columns are also read; absent
+columns mean the legacy zeny-only schema. Claims carry the
+unit quantity in `currency_amount`.
+Only zeny can be bought or have buy-order escrow cancelled from
+the website/launcher today — other units need the live
+inventory/credit balance and stay in game (`@ah`), answered
+`409 ah_currency_in_game_only`, never faked. Cancelling a
+listing is safe for every unit (only the item returns).
 
 ## Discord bridge
 

@@ -36,6 +36,15 @@ between the website and MariaDB/game server.
   buy-order creation, selling into an order and claim
   collection stay in game — do not fake them here, and never
   ship Gravity item/card names (IDs and properties only).
+  Multi-unit prices (Allan, 2026-12-27): zeny, barter items,
+  episode coins/tokens and other valuables, Blessings, credits
+  earned in game; cosmetics a separate segment, never
+  pay-to-win. Catalog/filter in `AuctionHouseCore`, rows carry
+  `currency`+`segment`, `?currency=` filters. Legacy tables
+  without currency columns are zeny. Only zeny buy / zeny
+  buy-order cancel are web actions; other units are in-game
+  only (`409 ah_currency_in_game_only`), listing cancel is
+  safe for every unit.
 
 ## Project-wide rules
 
