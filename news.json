@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-27",
+    "tag": "server",
+    "title": "Multi-currency Auction House backend published and pinned",
+    "body": "The multi-currency Auction House backend is now published and pinned in the Friheim umbrella. The server escrow that prices listings and buy orders in zeny, episode coins and tokens, Blacksmith Blessings, barter items and separate earned/cosmetic credits, and the panel API that reads those credit balances, are on their public branches, and versions.lock.json, scripts/setup.sh and scripts/verify-versions.sh pin the exact client, server, launcher, UI SDK, Market UI, site and API commits that are live in game, in the account panel and in the launcher. The API test suite passed 104/104 before publishing. Earned credits are still only earned through gameplay and cosmetic credits still only price costume items, so nothing here is pay-to-win. Close and reopen the launcher to pick up launcher 0.4.13 and client patch 2026-12-27.11. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-27",
     "tag": "client",
     "title": "Auction House window prices in server currencies in game",
     "body": "The in-game Auction House window now speaks the server multi-currency contract end to end. Opening the currency picker in Sell or Buy Orders loads the server catalogue and your balance in each currency - zeny, Blacksmith Blessing, Mora/Manuk/Splendide coins, Eden Merit Badge, KVM and War badges, Geffen Magic Coin, Gray Shard, Temporal Crystal and Bloody Coin as item currencies, any stackable item as barter by item ID, earned credits from gameplay only, and cosmetic credits in their own separate balance for costume items only at 0% tax. Each entry shows its kind, backing item, your balance and its sale tax, and choosing one states its tax and maximum price; a currency the server has not enabled is shown but never sent, instead of silently pricing in zeny. Browse, Mine, Claims and History rows name their currency, the filter narrows by currency kind or single currency (barter rows included), and price sorting groups by currency and compares only inside a group - currencies never convert into each other, and nothing here is pay-to-win. The earned/cosmetic/Blessing balances stay on their own line under the list. The client update is on the local patch server as 2026-12-27.11 - close and reopen the launcher to pick it up. Closed testing remains by invitation and nothing here is public yet."
