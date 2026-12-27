@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-27",
+    "tag": "server",
+    "title": "Discord bridge lands in the API: announcements, @request, opt-in chat",
+    "body": "Friheim now has a Discord bridge built into its own C# API over Discord webhooks, so it runs the same on every OS with no extra service and no bot token. It carries three things: announcements as embeds, player @request reports to a staff channel (one per character per minute), and a global-chat relay that is off by default and only ever relays a message the player explicitly opted in to share. Security is fail-closed: webhook URLs are credentials that live only in the deployment environment - never in git, logs or chat - internal calls need a shared secret, only real discord.com webhook URLs are accepted, and mentions are disabled in every payload so nobody can ping @everyone through the bridge. Only the global API instance runs it, so announcements are never triple-posted by the realm APIs. Proven with unit tests and a container smoke run of the closed paths (503 unconfigured, 401 wrong secret, 403 chat relay off). It stays off until the channel webhooks are created and placed in the environment, and wiring @request and chat inside the game is the next step. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-27",
     "tag": "client",
     "title": "/navi aldebaran navigates straight there",
     "body": "Typing a map name after /navi now starts navigation to that map instead of only opening the search window: /navi aldebaran routes to Aldebaran, and /navi prt_cas 153/163 keeps routing to that exact cell, as the official client does. A word that is not a map the navigation tables know still opens the window already searching for it, and /nav or a bare /navi still just opens the window. Navigation itself - the window, the route arrows and the typed /navi <map> <x>/<y> form - already existed in the Rust client; Friheim only added the /nav shortcuts and this direct destination. The update is on the local patch server as 2026-12-27.3; close and reopen the launcher to pick it up. Closed testing remains by invitation and nothing here is public yet."
