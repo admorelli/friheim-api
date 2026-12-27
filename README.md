@@ -37,6 +37,10 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
 | `POST /api/auth/verify-email` | Single-use email token check; prepared only — no sender configured, no mail is faked |
 | `POST /api/auth/login` / `logout` | Global account sign-in (one account for launcher, site, panel and every realm) |
 | `GET /api/me`, `/api/me/realms`, `/api/me/characters?realm=` | Account, realm summaries, per-realm characters |
+| `GET /api/ah/listings?realm=&q=` / `orders` | Auction House browse/search (item ID or seller/buyer name) and active buy orders, per realm |
+| `GET /api/ah/mine?realm=` / `claims` / `history` / `characters` | My listings + buy orders, uncollected claims, trade history, characters with zeny |
+| `POST /api/ah/listings/{id}/buy?realm=` | Buy from a listing; the paying character must be offline, the item and the seller's proceeds (5% tax) land in Claims |
+| `POST /api/ah/listings/{id}/cancel?realm=` / `orders/{id}/cancel` | Cancel my listing/buy order; escrow returns through Claims |
 | `POST /api/auth/game-ticket` `{"realm":...}` | Single-use ticket minted in the selected realm's database only |
 | `GET /api/discord/config` | Discord bridge availability, booleans only (never a webhook URL) |
 | `POST /internal/discord/announce` | Internal: announcement embed to Discord (bridge secret required) |
@@ -78,6 +82,28 @@ databases (environment only); realm instances run
 `FRIHEIM_AUTH_MODE=disabled` and serve status/news only (auth
 answers `410`). See `db/global-account-schema.sql` and the umbrella
 `docs/global-account.md`.
+
+## Auction House
+
+Graphical Auction House for the account panel (Allan, 2026-12-27),
+over the same per-realm escrow tables as the in-game script
+(`friheim_ah_listing/order/claim/history`): browse/search, buy
+orders, mine, claims and history per realm, authenticated by the
+one global panel session (`?realm=pure|swift|storm` only selects
+whose economy is shown; realm APIs answer `410` for `/api/ah/*`).
+Cancel and buy are single transactions under row locks, so an
+in-game trade racing the website cannot duplicate items or zeny.
+Buying debits one of the buyer's own characters and therefore
+requires that character verified offline (row lock + `online = 0`;
+rAthena marks a character online before loading its data and
+offline only after the final save). The bought item lands in
+Claims, never directly in an inventory. Listing an item, creating
+a buy order, selling into a buy order and collecting claims need
+the live inventory/zeny of an online character and stay in game
+(`@ah list`, `@ah orders`, `@ah claims`) — the panel says so.
+Item/card names are Gravity data: the API returns IDs, refine,
+cards, grade and random options only; names are shown in game.
+Narrow grants: `db/auction-house-grants.sql`, per realm database.
 
 ## Discord bridge
 

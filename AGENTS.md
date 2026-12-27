@@ -27,6 +27,15 @@ between the website and MariaDB/game server.
   explicitly enabled AND the message carries player opt-in.
 - CORS only for site origins; rate-limit every public endpoint;
   security headers on every response.
+- Auction House (`src/AuctionHouse.cs`, Allan 2026-12-27): same
+  per-realm escrow tables as the in-game script, global panel
+  session, `?realm=` selects the economy only. Buy/cancel are
+  single transactions under row locks; buying requires the
+  paying character verified offline (lock + `online = 0`) and
+  delivers into Claims, never into a live inventory. Listing,
+  buy-order creation, selling into an order and claim
+  collection stay in game — do not fake them here, and never
+  ship Gravity item/card names (IDs and properties only).
 
 ## Project-wide rules
 
