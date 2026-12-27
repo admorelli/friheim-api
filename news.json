@@ -2,6 +2,12 @@
   {
     "date": "2026-12-27",
     "tag": "client",
+    "title": "@commands reaches the server, /navi opens its window, stale downloads recover",
+    "body": "@commands could silently go nowhere: with a whisper target, battle chat, a party/guild send-to route, a 1:1 talk window or a chat room active, the client routed the line away from public chat, and rAthena only parses @commands there. Lines starting with @ now always go as public chat, so @commands, @help go and @go prontera reach the server whatever chat mode is set. /navi aldebaran and /navi prt_cas 153/163 also open the navigation window while routing, and searching in that window no longer keeps keyboard focus trapped there afterwards. The launcher side fixes the patch error behind the same report: a stale cached download chunk could make the client download fail with HTTP 416, and a same-size stale file was trusted; launcher 0.4.10 discards stale chunks, re-checks size and SHA-256, and refuses a manifest whose game-data pin looks swapped with the client pin. Close and reopen the launcher: it self-updates to 0.4.10 and the client update is on the local patch server as 2026-12-27.8. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-27",
+    "tag": "client",
     "title": "Aggressive target snap gets a slider",
     "body": "Targeting no longer demands pixel-perfect aim. A new Target snap slider in Game Settings > Extras controls how far beyond a target's clickable area the pointer may be and still select the nearest monster, item, NPC, skill unit or companion target: 0 px restores exact picking, the default is an aggressive 96 px, and the maximum is 192 px. Hover names, clicks, taming, companion orders, skill aim and the snapped cursor all use the same chosen target, while an exact hit keeps the original priority rules. The value is saved with the other graphics settings. The update is on the local patch server as 2026-12-27.7; close and reopen the launcher to pick it up. Closed testing remains by invitation and nothing here is public yet."
   },
