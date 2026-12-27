@@ -2,6 +2,12 @@
   {
     "date": "2026-12-27",
     "tag": "server",
+    "title": "@ah help closes again, from anywhere",
+    "body": "@ah help could trap you in a dialogue that would not close: the @ah command was bound to a visible Auction House broker duplicate, so away from that broker the server rejected Next, menu and input answers and the window stayed open. @ah is now bound only to the hidden class-less Auction House script, whose dialogue continues from anywhere, and @ah help (like any unknown @ah subcommand) shows the usage and closes straight away with no Next or menu. @help ah also resolves now instead of reporting an unknown command. The fix is live on Pure, Swift and Storm through blue/green deploys with no player disconnected, and was verified in game protocol from a fresh character: @ah help reaches Close, @help ah prints the help, the @ah menu advances Next to Cancel to Close, and @ah claims answers and closes. No client update is needed. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-27",
+    "tag": "server",
     "title": "Multi-currency Auction House backend published and pinned",
     "body": "The multi-currency Auction House backend is now published and pinned in the Friheim umbrella. The server escrow that prices listings and buy orders in zeny, episode coins and tokens, Blacksmith Blessings, barter items and separate earned/cosmetic credits, and the panel API that reads those credit balances, are on their public branches, and versions.lock.json, scripts/setup.sh and scripts/verify-versions.sh pin the exact client, server, launcher, UI SDK, Market UI, site and API commits that are live in game, in the account panel and in the launcher. The API test suite passed 104/104 before publishing. Earned credits are still only earned through gameplay and cosmetic credits still only price costume items, so nothing here is pay-to-win. Close and reopen the launcher to pick up launcher 0.4.13 and client patch 2026-12-27.11. Closed testing remains by invitation and nothing here is public yet."
   },
