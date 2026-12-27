@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-27",
+    "tag": "client",
+    "title": "Aggressive target snap gets a slider",
+    "body": "Targeting no longer demands pixel-perfect aim. A new Target snap slider in Game Settings > Extras controls how far beyond a target's clickable area the pointer may be and still select the nearest monster, item, NPC, skill unit or companion target: 0 px restores exact picking, the default is an aggressive 96 px, and the maximum is 192 px. Hover names, clicks, taming, companion orders, skill aim and the snapped cursor all use the same chosen target, while an exact hit keeps the original priority rules. The value is saved with the other graphics settings. The update is on the local patch server as 2026-12-27.7; close and reopen the launcher to pick it up. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-27",
     "tag": "server",
     "title": "Auction House opens: one storefront per account, buy orders, offline sales",
     "body": "Friheim's Auction House is live on all three realms, replacing alt vending. Type /ah (or @ah, or talk to an Auction House broker in Prontera, Izlude, Geffen, Payon, Morocc, Alberta, Aldebaran or the Eden lobby) to browse and search fixed-price listings, list items from your inventory, create buy orders with zeny escrow, sell into other players' buy orders, and collect proceeds, returns and filled orders under Claims - sales and fills keep working while you are offline, and everything is tied to your account, not one character. Listings keep refine, cards, grade and random options; equipped, bound and expiring items cannot be listed. Listings and buy orders last 7 days, then return through Claims. A 5% tax on each sale is the zeny sink. The server is authoritative for items, zeny and escrow: the client only sends intents (/ah search <name>, /ah list, /ah orders, /ah claims), and stock is decremented atomically so two buyers cannot take the same item, including across blue/green generations. Deployed blue/green on Pure, Swift and Storm with clean map logs; the client update is on the local patch server as 2026-12-27.6 - close and reopen the launcher. Closed testing remains by invitation and nothing here is public yet."
@@ -63,7 +69,7 @@
     "date": "2026-12-26",
     "tag": "server",
     "title": "Eden gear quests keep up with Swift and Storm",
-    "body": "On the faster realms, EXP outran the Eden Group equipment progression: a Storm character could go from Orc Village straight to Einbroch and be too weak for it, because Instructor Ur assigned stages by base level. Eden gear hunting quests now ask for fewer kills where the pace is faster — two thirds of the original counts on Swift, half on Storm, rounded up with a minimum of one — while Pure keeps the original counts exactly. NPC dialog and the quest window show the scaled numbers, and progress already made counts: an active quest at or above the new requirement is complete with no extra kills. On Swift and Storm, Ur's stages also run in order — Comodo, Glast Heim, Einbroch, then the Ice Dungeon — and a character previously sent ahead by level restarts at Comodo when they next talk to Ur, so the equipment keeps up. The update deploys blue/green at the next moment the realms are empty, so nobody playing is kicked. Closed testing remains by invitation and nothing here is public yet."
+    "body": "On the faster realms, EXP outran the Eden Group equipment progression: a Storm character could go from Orc Village straight to Einbroch and be too weak for it, because Instructor Ur assigned stages by base level. Eden gear hunting quests now ask for fewer kills where the pace is faster \u2014 two thirds of the original counts on Swift, half on Storm, rounded up with a minimum of one \u2014 while Pure keeps the original counts exactly. NPC dialog and the quest window show the scaled numbers, and progress already made counts: an active quest at or above the new requirement is complete with no extra kills. On Swift and Storm, Ur's stages also run in order \u2014 Comodo, Glast Heim, Einbroch, then the Ice Dungeon \u2014 and a character previously sent ahead by level restarts at Comodo when they next talk to Ur, so the equipment keeps up. The update deploys blue/green at the next moment the realms are empty, so nobody playing is kicked. Closed testing remains by invitation and nothing here is public yet."
   },
   {
     "date": "2026-12-26",
@@ -135,13 +141,13 @@
     "date": "2026-12-25",
     "tag": "server",
     "title": "One TLS gateway for every realm, three realms running locally",
-    "body": "Pure (3x), Swift (10x) and Storm (50x) now run side by side locally, one launcher and one client for all three, with one global account and characters kept apart per realm. Registration works without SSO in the launcher and the local panel.\n\nAll game traffic can now go through a single TLS gateway: login, character and map on three gateway ports, realm and ticket inside TLS, certificate pinning, and the realm backends hidden behind it — only the gateway would face the internet. Proven locally on all three realms with a disposable account, replay rejected. Client and launcher builds with the gateway are published to the local patch server.\n\nAlso fixed today: inventory and quest windows, NPC dialog wrapping, persistent autoloot for normal players, a warper with Eden Group HQ, a job changer, and multi-level-up on Swift/Storm so high rates never eat your EXP. Closed testing remains by invitation, nothing here is public yet, and no opening date is promised."
+    "body": "Pure (3x), Swift (10x) and Storm (50x) now run side by side locally, one launcher and one client for all three, with one global account and characters kept apart per realm. Registration works without SSO in the launcher and the local panel.\n\nAll game traffic can now go through a single TLS gateway: login, character and map on three gateway ports, realm and ticket inside TLS, certificate pinning, and the realm backends hidden behind it \u2014 only the gateway would face the internet. Proven locally on all three realms with a disposable account, replay rejected. Client and launcher builds with the gateway are published to the local patch server.\n\nAlso fixed today: inventory and quest windows, NPC dialog wrapping, persistent autoloot for normal players, a warper with Eden Group HQ, a job changer, and multi-level-up on Swift/Storm so high rates never eat your EXP. Closed testing remains by invitation, nothing here is public yet, and no opening date is promised."
   },
   {
     "date": "2026-12-25",
     "tag": "site",
     "title": "This site is now the development log",
-    "body": "GitHub Pages now shows development news and links to the public code and releases — nothing else. The full website, account panel included, is hosted separately, same-origin with the API, so sign-in cookies stay httpOnly and no password ever touches a static host. There is no sign-in and no live status on this page, by design: a static host cannot do either honestly.\n\nClosed testing by invitation continues; online registration is not open yet and no opening date is promised."
+    "body": "GitHub Pages now shows development news and links to the public code and releases \u2014 nothing else. The full website, account panel included, is hosted separately, same-origin with the API, so sign-in cookies stay httpOnly and no password ever touches a static host. There is no sign-in and no live status on this page, by design: a static host cannot do either honestly.\n\nClosed testing by invitation continues; online registration is not open yet and no opening date is promised."
   },
   {
     "date": "2026-12-25",
@@ -153,7 +159,7 @@
     "date": "2026-12-25",
     "tag": "site",
     "title": "Friheim site is live, launcher readying for closed testers",
-    "body": "The Friheim website is now live on GitHub Pages, English-first, with a light and dark theme. It is presentation only: no database behind it, no invented numbers, and status stays honestly unavailable until a public API exists.\n\nThe launcher now does the work on its own: open it and it checks the signed manifest, downloads what is missing with visible progress and activates Play — no Setup button to manage. A Play startup failure caused by a too-new glibc in the client build is fixed; distribution builds now come from an old-glibc container.\n\nOne clarification on pace: you choose the server, never a rate — each server's XP rate is fixed, set by Friheim and the same for everyone. Closed testing by invitation is in preparation. Online registration is not open yet and tester accounts are created manually — openings will be announced here, with no promised dates."
+    "body": "The Friheim website is now live on GitHub Pages, English-first, with a light and dark theme. It is presentation only: no database behind it, no invented numbers, and status stays honestly unavailable until a public API exists.\n\nThe launcher now does the work on its own: open it and it checks the signed manifest, downloads what is missing with visible progress and activates Play \u2014 no Setup button to manage. A Play startup failure caused by a too-new glibc in the client build is fixed; distribution builds now come from an old-glibc container.\n\nOne clarification on pace: you choose the server, never a rate \u2014 each server's XP rate is fixed, set by Friheim and the same for everyone. Closed testing by invitation is in preparation. Online registration is not open yet and tester accounts are created manually \u2014 openings will be announced here, with no promised dates."
   },
   {
     "date": "2026-12-25",
@@ -165,7 +171,7 @@
     "date": "2026-12-25",
     "tag": "launcher",
     "title": "Our own Flatpak launcher and patch server",
-    "body": "The launcher checks and updates itself from the Friheim patch server, with a signed manifest. Official game data comes from the official source, guided by the launcher and verified by hash — never redistributed by us."
+    "body": "The launcher checks and updates itself from the Friheim patch server, with a signed manifest. Official game data comes from the official source, guided by the launcher and verified by hash \u2014 never redistributed by us."
   },
   {
     "date": "2026-12-25",
