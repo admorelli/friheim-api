@@ -38,6 +38,10 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
 | `POST /api/auth/login` / `logout` | Global account sign-in (one account for launcher, site, panel and every realm) |
 | `GET /api/me`, `/api/me/realms`, `/api/me/characters?realm=` | Account, realm summaries, per-realm characters |
 | `POST /api/auth/game-ticket` `{"realm":...}` | Single-use ticket minted in the selected realm's database only |
+| `GET /api/discord/config` | Discord bridge availability, booleans only (never a webhook URL) |
+| `POST /internal/discord/announce` | Internal: announcement embed to Discord (bridge secret required) |
+| `POST /internal/discord/request` | Internal: player @request report to the staff Discord channel |
+| `POST /internal/discord/chat` | Internal: one opted-in global chat message to Discord (relay off by default) |
 | `GET /swagger` | OpenAPI UI (disable with `FRIHEIM_OPENAPI=0`) |
 
 Rate-limited per client IP, CORS restricted to the site origins,
@@ -74,3 +78,32 @@ databases (environment only); realm instances run
 `FRIHEIM_AUTH_MODE=disabled` and serve status/news only (auth
 answers `410`). See `db/global-account-schema.sql` and the umbrella
 `docs/global-account.md`.
+
+## Discord bridge
+
+Announcements, player @request reports and an opt-in global-chat
+relay, in this C# API over Discord webhooks (Allan, 2026-12-27):
+same behaviour on every OS, no Node service, no bot token. Only
+the global API instance runs it, so nothing is triple-posted by
+the realm APIs. The game server calls the internal endpoints;
+wiring @request and chat in-game is the follow-up step.
+
+Configuration is environment-only. A webhook URL is a credential:
+create one per channel in Discord (channel settings -> Integrations
+-> Webhooks), put the URLs straight into the deployment environment
+or vault, and never paste them into chat, git or logs.
+
+| Variable | Purpose |
+|---|---|
+| `FRIHEIM_DISCORD_ANNOUNCE_WEBHOOK_URL` | Announcements channel webhook |
+| `FRIHEIM_DISCORD_REQUEST_WEBHOOK_URL` | Staff channel webhook for @request |
+| `FRIHEIM_DISCORD_CHAT_WEBHOOK_URL` | Chat relay channel webhook |
+| `FRIHEIM_DISCORD_BRIDGE_SECRET` | Bearer secret internal callers present (16+ chars) |
+| `FRIHEIM_DISCORD_CHAT_RELAY` | `1` enables chat relay; each message must also carry `optIn: true` |
+
+Fail-closed throughout: no secret or no valid
+`https://discord.com/api/webhooks/...` URL means 503 and nothing
+is sent; mentions are disabled in every payload and neutralised
+in text, so nobody can ping @everyone through the bridge;
+@request is limited to one report per character per minute and
+chat to ten messages per character per minute.

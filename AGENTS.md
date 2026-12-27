@@ -19,6 +19,12 @@ between the website and MariaDB/game server.
 - Never log or return secrets, connection strings or raw DB errors.
   Player counts become `null` on failure — never invented numbers.
 - SQL is fixed strings with parameters; no user input in SQL text.
+- Discord bridge (`src/DiscordBridge.cs`, Allan 2026-12-27):
+  webhooks only, no bot token, no Node. Webhook URLs are
+  credentials (environment/vault only, never logged, returned or
+  pasted into chat); internal endpoints fail closed without the
+  bridge secret; mentions always disabled; chat relay off unless
+  explicitly enabled AND the message carries player opt-in.
 - CORS only for site origins; rate-limit every public endpoint;
   security headers on every response.
 

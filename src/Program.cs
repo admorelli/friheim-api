@@ -68,7 +68,17 @@ var cfg = new ApiConfig(
     // TLS gateway (Allan, 2026-12-25): shared secret for the
     // internal validate-game-ticket endpoint. Environment only;
     // empty fails closed. mTLS is the production target.
-    GatewaySecret: Environment.GetEnvironmentVariable("FRIHEIM_GATEWAY_SECRET") ?? "");
+    GatewaySecret: Environment.GetEnvironmentVariable("FRIHEIM_GATEWAY_SECRET") ?? "",
+    // Discord bridge (Allan, 2026-12-27): webhook URLs are
+    // credentials and the bridge secret authenticates internal
+    // callers; environment only, never logged or returned. Chat
+    // relay stays off unless explicitly enabled here AND each
+    // message carries the player's opt-in.
+    DiscordAnnounceWebhookUrl: Environment.GetEnvironmentVariable("FRIHEIM_DISCORD_ANNOUNCE_WEBHOOK_URL") ?? "",
+    DiscordRequestWebhookUrl: Environment.GetEnvironmentVariable("FRIHEIM_DISCORD_REQUEST_WEBHOOK_URL") ?? "",
+    DiscordChatWebhookUrl: Environment.GetEnvironmentVariable("FRIHEIM_DISCORD_CHAT_WEBHOOK_URL") ?? "",
+    DiscordBridgeSecret: Environment.GetEnvironmentVariable("FRIHEIM_DISCORD_BRIDGE_SECRET") ?? "",
+    DiscordChatRelay: Env("FRIHEIM_DISCORD_CHAT_RELAY", "0") == "1");
 
 builder.WebHost.ConfigureKestrel(o =>
 {
@@ -192,6 +202,9 @@ if (cfg.AuthEnabled)
     GatewayAuth.Map(app, cfg);
     Registration.Map(app, cfg);
     Sso.Map(app, cfg);
+    // Only the global instance bridges to Discord, so announcements
+    // are never triple-posted by the realm APIs.
+    DiscordBridge.Map(app, cfg);
 }
 else
 {
@@ -256,7 +269,10 @@ public record ApiConfig(
     string PanelDatabaseUrl, bool MigrateLegacy, bool CookieSecure,
     string GoogleClientId, string DiscordClientId, bool SsoTestProvider,
     bool AuthEnabled, RealmConfig[] Realms,
-    string RegistrationMode, string CaptchaSecret, string GatewaySecret);
+    string RegistrationMode, string CaptchaSecret, string GatewaySecret,
+    string DiscordAnnounceWebhookUrl, string DiscordRequestWebhookUrl,
+    string DiscordChatWebhookUrl, string DiscordBridgeSecret,
+    bool DiscordChatRelay);
 
 record ServerStatus(
     string Server, bool Online, bool LoginOnline, bool CharOnline,

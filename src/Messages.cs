@@ -59,6 +59,9 @@ public static class Messages
     public const string UsernameTaken =
         "That username is taken. Choose another.";
 
+    public const string DiscordBridgeRejected =
+        "Discord bridge request rejected.";
+
     /// <summary>Default tag for news items that arrive without one.</summary>
     public const string DefaultNewsTag = "news";
 }
