@@ -105,6 +105,43 @@ public static class AuctionHouse
             });
         }).WithName("AhCurrencies").WithSummary("Auction House price units and segments");
 
+        // Credit balances (earned and cosmetic, always separate
+        // friheim_ah_balance rows, never mixed). Read-only here:
+        // crediting/debiting stays in game with the live balance.
+        // A missing table/row is an honest empty/zero, not an error.
+        app.MapGet("/api/ah/balances", async (HttpContext http) =>
+        {
+            var ctx = await Resolve(cfg, http);
+            if (ctx.Error is not null) return ctx.Error;
+            if (ctx.RealmAccountId is null)
+                return Results.Json(new
+                {
+                    realm = ctx.Realm.Id, provisioned = false,
+                    items = Array.Empty<object>(),
+                });
+            var items = new List<object>();
+            try
+            {
+                await using var conn = await Open(ctx);
+                await using var cmd = new MySqlCommand(
+                    "SELECT currency_code, amount FROM friheim_ah_balance " +
+                    "WHERE account_id = @me ORDER BY currency_code ASC", conn);
+                cmd.Parameters.AddWithValue("@me", ctx.RealmAccountId.Value);
+                await using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    items.Add(new
+                    {
+                        currencyCode = reader.GetString(0),
+                        amount = reader.GetInt64(1),
+                    });
+            }
+            catch (MySqlException) { /* table not migrated yet: empty */ }
+            return Results.Json(new
+            {
+                realm = ctx.Realm.Id, provisioned = true, items,
+            });
+        }).WithName("AhBalances").WithSummary("My Auction House credit balances in one realm");
+
         app.MapGet("/api/ah/listings", async (HttpContext http) =>
         {
             var ctx = await Resolve(cfg, http);
