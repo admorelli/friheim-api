@@ -8,6 +8,12 @@
   {
     "date": "2026-12-27",
     "tag": "server",
+    "title": "Auction House escrow goes multi-currency in game on all realms",
+    "body": "The in-game Auction House now prices listings and buy orders in more than zeny, live on Pure, Swift and Storm through blue/green deploys with no player disconnected. In @ah and the graphical window you can price in episode coins and tokens (Mora, Manuk and Splendide coins, Eden Merit, KVM and War badges, Geffen Magic Coin, Gray Shard, Temporal Crystal, Bloody Coin), Blacksmith Blessings, any stackable barter item by ID, or credits earned through gameplay. Payment is escrowed by the server in that unit, the per-currency tax and expiry returns work the same way, and proceeds wait under Claims in the unit you priced in. Cosmetic Credits stay separate and can only price costume items, so real money still never buys power, and earned credits are never sold. The catalogue is extensible: a new episode coin or token can be added server-side without a client rebuild. Existing zeny listings, orders and claims carried over untouched. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-27",
+    "tag": "server",
     "title": "Auction House prices learn more units: barter, episode coins, Blessings and credits",
     "body": "Auction House prices are no longer zeny-only in the account panel and the launcher. Listings, buy orders, claims and history now show their price unit and can be filtered by it: zeny, barter items (a quantity of a specific item), episode coins and tokens and other valuables, Blessings, and credits earned through gameplay - cosmetics stay in their own separate segment, and nothing here is pay-to-win: credits are earned by playing, never bought power. The unit catalog is extensible, so a new episode coin or token appears in the filter without a site or launcher rebuild. Buying zeny listings and cancelling zeny buy orders still work on the website and in the launcher with an offline paying character; prices in other units are paid in game with @ah, where your live inventory and credit balance are checked, and both views say so on the row instead of faking a web payment. Cancelling your own listing works for every unit. Close and reopen the launcher: it self-updates to 0.4.13. Closed testing remains by invitation and nothing here is public yet."
   },
