@@ -2,6 +2,12 @@
   {
     "date": "2026-12-27",
     "tag": "server",
+    "title": "Graphical Auction House components are pinned in the umbrella",
+    "body": "The Friheim umbrella now pins the exact graphical Auction House component commits across client, server, launcher, UI SDK, Market UI, site and API. versions.lock.json, scripts/setup.sh and scripts/verify-versions.sh agree again, so a self-host checkout fetches the same Auction House window that is live in game, in the account panel and in the launcher instead of floating on branch heads. The pins were checked against every component remote and the verify script passed against matching checkouts. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
+    "date": "2026-12-27",
+    "tag": "server",
     "title": "Auction House goes graphical: in game, in the panel and in the launcher",
     "body": "The Auction House now has a real window everywhere you play Friheim, on the same account-wide escrow as the @ah commands. In game, /ah (or /auction) opens Browse/Search, Sell, Buy Orders, Mine, Claims and History: the server sends snapshots, the client only sends intents, and nothing is typed into chat - listing, creating buy orders, selling into an order, buying, cancelling and collecting claims all work there, re-validated by the server with the same atomic escrow moves. The account panel on the site and the Auction House view in the launcher show Browse/Search, Buy Orders, Mine, Claims and History for the realm you select: buying and cancelling are real there too, with the paying character offline and the item landing in Claims, while listing, buy-order creation, selling into an order and collecting claims stay in game because they need a live inventory - both views say so instead of faking them. Rows show item IDs with refine and cards, never shipped Gravity names. Close and reopen the launcher: it self-updates to 0.4.12 (the Auction House view aligned with the live API - if you already took the first 0.4.11 payload, this is the update that actually delivers that correction) and the client update is on the local patch server as 2026-12-27.9. Closed testing remains by invitation and nothing here is public yet."
   },
