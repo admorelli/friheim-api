@@ -17,5 +17,6 @@
     <Compile Include="../src/PasswordHasher.cs" Link="PasswordHasher.cs" />
     <Compile Include="../src/RealmConfig.cs" Link="RealmConfig.cs" />
     <Compile Include="../src/DiscordBridgeCore.cs" Link="DiscordBridgeCore.cs" />
+    <Compile Include="../src/AuctionHouseCore.cs" Link="AuctionHouseCore.cs" />
   </ItemGroup>
 </Project>

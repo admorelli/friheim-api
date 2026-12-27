@@ -45,8 +45,28 @@ public static class Messages
         "That server does not exist. Choose Pure, Swift or Storm.";
     public const string RealmAccountConflict =
         "That username already exists on this server and cannot be linked automatically. Contact the Friheim team.";
-    public const string AhNotAvailable =
-        "The Auction House is not open yet. It will replace vending once the authoritative server supports it.";
+    public const string AhUnavailable =
+        "The Auction House is unavailable on this server right now. Try again later.";
+    public const string AhListingUnavailable =
+        "That listing is no longer available. Refresh the Auction House and try again.";
+    public const string AhListingExpired =
+        "That listing has expired and is returning to its seller.";
+    public const string AhOrderUnavailable =
+        "That buy order is no longer available. Refresh the Auction House and try again.";
+    public const string AhOwnListing =
+        "That is your own listing. Cancel it under Mine instead.";
+    public const string AhCharacterOnline =
+        "That character is online. Log it out of the game first, then buy from the website; or buy in game with @ah.";
+    public const string AhCharacterNotFound =
+        "That character does not exist on this server.";
+    public const string AhInsufficientZeny =
+        "That character does not have enough zeny for this purchase.";
+    public const string AhInvalidQuantity =
+        "Choose a valid quantity for this listing.";
+    public const string AhNotProvisioned =
+        "Enter this server in game once first, so your account exists there.";
+    public const string AhBusy =
+        "The Auction House is busy with another trade. Nothing was charged; try again.";
 
     public const string SsoNotConfigured =
         "This sign-in provider is not open yet.";

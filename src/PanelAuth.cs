@@ -303,14 +303,7 @@ public static class PanelAuth
             catch (MySqlException) { return Error("panel_unavailable", Messages.PanelUnavailable, 503); }
         }).WithName("PanelSessions");
 
-        app.MapGet("/api/ah/listings", async (HttpContext http) =>
-        {
-            var accountId = await SessionAccount(cfg, http);
-            if (accountId is null) return Error("unauthorized", Messages.PanelUnauthorized, 401);
-            // Honest placeholder: the Friheim AH is not built yet and
-            // the legacy auction has no client window. No fake data.
-            return Error("ah_not_available", Messages.AhNotAvailable, 501);
-        }).WithName("PanelAhListings");
+        // Auction House endpoints live in AuctionHouse.Map.
     }
 
     private static async Task<string?> RequestedRealm(HttpContext http)
@@ -333,7 +326,7 @@ public static class PanelAuth
         catch (JsonException) { return ""; }
     }
 
-    private static async Task<long?> SessionAccount(ApiConfig cfg, HttpContext http)
+    internal static async Task<long?> SessionAccount(ApiConfig cfg, HttpContext http)
     {
         var token = Cookie(http);
         if (token.Length < 20 || cfg.PanelDatabaseUrl.Length == 0) return null;

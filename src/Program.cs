@@ -199,6 +199,7 @@ app.MapGet("/api/news", async (ApiConfig c) =>
 if (cfg.AuthEnabled)
 {
     PanelAuth.Map(app, cfg);
+    AuctionHouse.Map(app, cfg);
     GatewayAuth.Map(app, cfg);
     Registration.Map(app, cfg);
     Sso.Map(app, cfg);

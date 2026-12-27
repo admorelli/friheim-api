@@ -114,6 +114,26 @@ public static class GlobalAccount
         return (Convert.ToInt64(winner), true);
     }
 
+    /// <summary>The account id this global account owns inside
+    /// one realm, or null when it has never entered that realm.
+    /// Read-only: unlike ResolveRealmAccount this never
+    /// provisions, so panel views (characters, Auction House)
+    /// can say "not entered yet" instead of creating accounts
+    /// as a side effect of browsing.</summary>
+    public static async Task<long?> TryRealmAccountId(
+        ApiConfig cfg, long globalAccountId, RealmConfig realm)
+    {
+        if (realm.IsHome) return globalAccountId;
+        await using var global = new MySqlConnection(cfg.PanelDatabaseUrl);
+        await global.OpenAsync();
+        await Exec(global, MappingTableDdl);
+        var mapped = await Scalar(global,
+            "SELECT realm_account_id FROM friheim_realm_account " +
+            "WHERE global_account_id = @g AND realm = @r",
+            ("@g", globalAccountId), ("@r", realm.Id));
+        return mapped is null ? null : Convert.ToInt64(mapped);
+    }
+
     /// <summary>Mint the two-minute single-use ticket inside the
     /// selected realm's database only.</summary>
     public static async Task<(string Ticket, DateTime Expires)> MintTicket(
