@@ -64,7 +64,7 @@ public static class AuctionHouse
     // safely before, during and after that migration.
     private sealed record TableCurrency(
         string? Currency, string? Item, string? Segment,
-        string? Amount = null);
+        string? Amount = null, bool Meta = false);
     private sealed record AhSchema(
         Dictionary<string, TableCurrency> Tables, DateTimeOffset LoadedAt,
         AuctionHouseCore.AhCurrency[]? Catalog = null);
@@ -150,17 +150,24 @@ public static class AuctionHouse
                     http.Request.Query["currency"], out var currencyFilter))
                 return Error("ah_invalid_currency", Messages.AhInvalidCurrency, 400);
             var (itemId, text) = AuctionHouseCore.ParseSearch(http.Request.Query["q"]);
+            var search = AuctionHouseCore.ParseSearchFilters(
+                name => http.Request.Query[name].ToString(), currencyFilter);
+            if (search.Error is not null) return SearchError(search.Error);
             var limit = AuctionHouseCore.ClampLimit(QueryInt(http, "limit"));
-            var offset = AuctionHouseCore.ClampOffset(QueryInt(http, "offset"));
+            var offset = PageOffset(http, limit);
             try
             {
                 await using var conn = await Open(ctx);
                 var schema = await LoadSchema(ctx, conn);
                 var ps = SearchParams(itemId, text).ToList();
+                var (searchWhere, searchError) = SearchWhere(
+                    schema, "friheim_ah_listing", search, ps, listing: true);
+                if (searchError is not null) return SearchError(searchError);
                 var where = "status = 'active' AND amount > 0 AND expires_at > @now" +
                     (itemId is not null ? " AND item_id = @item" : "") +
                     (text is not null ? " AND seller_name LIKE @like ESCAPE '\\\\'" : "") +
-                    CurrencyWhere(schema, "friheim_ah_listing", currencyFilter, ps);
+                    CurrencyWhere(schema, "friheim_ah_listing", currencyFilter, ps) +
+                    searchWhere;
                 var total = await Count(conn,
                     "SELECT COUNT(*) FROM friheim_ah_listing WHERE " + where,
                     ps.ToArray());
@@ -168,13 +175,19 @@ public static class AuctionHouse
                     "SELECT id, account_id, seller_name, item_id, amount, price, " +
                     ItemProps + ", status, created_at, expires_at" +
                     CurrencySelect(schema, "friheim_ah_listing") +
+                    MetaSelect(schema, "friheim_ah_listing") +
                     " FROM friheim_ah_listing WHERE " + where +
-                    $" ORDER BY price ASC, id ASC LIMIT {limit} OFFSET {offset}",
+                    $" ORDER BY {OrderBy(schema, "friheim_ah_listing", search.Sort, orders: false)}" +
+                    $" LIMIT {limit} OFFSET {offset}",
                     ctx.RealmAccountId, ps.ToArray());
                 return Results.Json(new
                 {
                     realm = ctx.Realm.Id, provisioned = ctx.RealmAccountId is not null,
                     total, limit, offset, items, currencyFilter,
+                    page = offset / limit + 1, pageSize = limit,
+                    pages = total == 0 ? 0 : (total + limit - 1) / limit,
+                    sort = search.Sort, category = search.Category ?? "all",
+                    categories = CategoryJson(),
                     currencies = CatalogJson(schema), segments = SegmentJson(),
                 });
             }
@@ -189,17 +202,26 @@ public static class AuctionHouse
                     http.Request.Query["currency"], out var currencyFilter))
                 return Error("ah_invalid_currency", Messages.AhInvalidCurrency, 400);
             var (itemId, text) = AuctionHouseCore.ParseSearch(http.Request.Query["q"]);
+            var search = AuctionHouseCore.ParseSearchFilters(
+                name => http.Request.Query[name].ToString(), currencyFilter);
+            if (search.Error is not null) return SearchError(search.Error);
+            var sort = http.Request.Query["sort"].ToString().Length == 0
+                ? "price_desc" : search.Sort;
             var limit = AuctionHouseCore.ClampLimit(QueryInt(http, "limit"));
-            var offset = AuctionHouseCore.ClampOffset(QueryInt(http, "offset"));
+            var offset = PageOffset(http, limit);
             try
             {
                 await using var conn = await Open(ctx);
                 var schema = await LoadSchema(ctx, conn);
                 var ps = SearchParams(itemId, text).ToList();
+                var (searchWhere, searchError) = SearchWhere(
+                    schema, "friheim_ah_order", search, ps, listing: false);
+                if (searchError is not null) return SearchError(searchError);
                 var where = "status = 'active' AND amount > 0 AND expires_at > @now" +
                     (itemId is not null ? " AND item_id = @item" : "") +
                     (text is not null ? " AND buyer_name LIKE @like ESCAPE '\\\\'" : "") +
-                    CurrencyWhere(schema, "friheim_ah_order", currencyFilter, ps);
+                    CurrencyWhere(schema, "friheim_ah_order", currencyFilter, ps) +
+                    searchWhere;
                 var total = await Count(conn,
                     "SELECT COUNT(*) FROM friheim_ah_order WHERE " + where,
                     ps.ToArray());
@@ -207,13 +229,19 @@ public static class AuctionHouse
                     "SELECT id, account_id, buyer_name, item_id, amount, price, " +
                     "status, created_at, expires_at" +
                     CurrencySelect(schema, "friheim_ah_order") +
+                    MetaSelect(schema, "friheim_ah_order") +
                     " FROM friheim_ah_order WHERE " + where +
-                    $" ORDER BY price DESC, id ASC LIMIT {limit} OFFSET {offset}",
+                    $" ORDER BY {OrderBy(schema, "friheim_ah_order", sort, orders: true)}" +
+                    $" LIMIT {limit} OFFSET {offset}",
                     ctx.RealmAccountId, ps.ToArray());
                 return Results.Json(new
                 {
                     realm = ctx.Realm.Id, provisioned = ctx.RealmAccountId is not null,
                     total, limit, offset, items, currencyFilter,
+                    page = offset / limit + 1, pageSize = limit,
+                    pages = total == 0 ? 0 : (total + limit - 1) / limit,
+                    sort, category = search.Category ?? "all",
+                    categories = CategoryJson(),
                     currencies = CatalogJson(schema), segments = SegmentJson(),
                 });
             }
@@ -246,6 +274,7 @@ public static class AuctionHouse
                     "SELECT id, account_id, seller_name, item_id, amount, price, " +
                     ItemProps + ", status, created_at, expires_at" +
                     CurrencySelect(schema, "friheim_ah_listing") +
+                    MetaSelect(schema, "friheim_ah_listing") +
                     " FROM friheim_ah_listing WHERE " + listingWhere +
                     " ORDER BY id DESC LIMIT 100",
                     ctx.RealmAccountId, listingPs.ToArray());
@@ -257,6 +286,7 @@ public static class AuctionHouse
                     "SELECT id, account_id, buyer_name, item_id, amount, price, " +
                     "status, created_at, expires_at" +
                     CurrencySelect(schema, "friheim_ah_order") +
+                    MetaSelect(schema, "friheim_ah_order") +
                     " FROM friheim_ah_order WHERE " + orderWhere +
                     " ORDER BY id DESC LIMIT 100",
                     ctx.RealmAccountId, orderPs.ToArray());
@@ -284,13 +314,18 @@ public static class AuctionHouse
             {
                 await using var conn = await Open(ctx);
                 var schema = await LoadSchema(ctx, conn);
+                var limit = AuctionHouseCore.ClampLimit(QueryInt(http, "limit"));
+                var offset = PageOffset(http, limit);
+                var total = await Count(conn,
+                    "SELECT COUNT(*) FROM friheim_ah_claim WHERE account_id = @me",
+                    ("@me", ctx.RealmAccountId.Value));
                 var items = new List<object>();
                 await using var cmd = new MySqlCommand(
                     "SELECT id, kind, zeny, item_id, amount, " + ItemProps +
                     ", note, created_at" +
                     CurrencySelect(schema, "friheim_ah_claim") +
                     " FROM friheim_ah_claim " +
-                    "WHERE account_id = @me ORDER BY id ASC LIMIT 200", conn);
+                    $"WHERE account_id = @me ORDER BY id ASC LIMIT {limit} OFFSET {offset}", conn);
                 cmd.Parameters.AddWithValue("@me", ctx.RealmAccountId.Value);
                 await using var reader = await cmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
@@ -320,6 +355,9 @@ public static class AuctionHouse
                 return Results.Json(new
                 {
                     realm = ctx.Realm.Id, provisioned = true, items,
+                    total, limit, offset,
+                    page = offset / limit + 1, pageSize = limit,
+                    pages = total == 0 ? 0 : (total + limit - 1) / limit,
                     currencies = CatalogJson(schema), segments = SegmentJson(),
                     // Collecting delivers into a live inventory/zeny
                     // balance: in game only, never faked here.
@@ -344,6 +382,7 @@ public static class AuctionHouse
                     currencies = CatalogJson(),
                 });
             var limit = AuctionHouseCore.ClampLimit(QueryInt(http, "limit"));
+            var offset = PageOffset(http, limit);
             try
             {
                 await using var conn = await Open(ctx);
@@ -352,12 +391,15 @@ public static class AuctionHouse
                     { ("@me", ctx.RealmAccountId.Value) };
                 var where = "account_id = @me" +
                     CurrencyWhere(schema, "friheim_ah_history", currencyFilter, ps);
+                var total = await Count(conn,
+                    "SELECT COUNT(*) FROM friheim_ah_history WHERE " + where,
+                    ps.ToArray());
                 var items = new List<object>();
                 await using var cmd = new MySqlCommand(
                     "SELECT id, kind, item_id, amount, price, counterpart, created_at" +
                     CurrencySelect(schema, "friheim_ah_history") +
                     " FROM friheim_ah_history WHERE " + where +
-                    $" ORDER BY id DESC LIMIT {limit}", conn);
+                    $" ORDER BY id DESC LIMIT {limit} OFFSET {offset}", conn);
                 foreach (var (name, value) in ps)
                     cmd.Parameters.AddWithValue(name, value);
                 await using var reader = await cmd.ExecuteReaderAsync();
@@ -377,6 +419,9 @@ public static class AuctionHouse
                 return Results.Json(new
                 {
                     realm = ctx.Realm.Id, provisioned = true, items,
+                    total, limit, offset,
+                    page = offset / limit + 1, pageSize = limit,
+                    pages = total == 0 ? 0 : (total + limit - 1) / limit,
                     currencyFilter, currencies = CatalogJson(schema),
                     segments = SegmentJson(),
                 });
@@ -423,6 +468,163 @@ public static class AuctionHouse
             }
             catch (MySqlException) { return Unavailable(); }
         }).WithName("AhCharacters").WithSummary("My characters and zeny in one realm (website purchase payer)");
+
+
+        // Category counts for the left panel of the full-screen
+        // Auction House. Counts are null (not invented) until
+        // the server migration denormalises item metadata.
+        app.MapGet("/api/ah/categories", async (HttpContext http) =>
+        {
+            var ctx = await Resolve(cfg, http);
+            if (ctx.Error is not null) return ctx.Error;
+            if (!AuctionHouseCore.TryParseCurrencyFilter(
+                    http.Request.Query["currency"], out var currencyFilter))
+                return Error("ah_invalid_currency", Messages.AhInvalidCurrency, 400);
+            try
+            {
+                await using var conn = await Open(ctx);
+                var schema = await LoadSchema(ctx, conn);
+                var meta = TableOf(schema, "friheim_ah_listing").Meta;
+                var counts = new Dictionary<string, long>();
+                if (meta)
+                {
+                    var ps = SearchParams(null, null).ToList();
+                    var where = "status = 'active' AND amount > 0 AND expires_at > @now" +
+                        CurrencyWhere(schema, "friheim_ah_listing", currencyFilter, ps);
+                    foreach (var category in AuctionHouseCore.CategoryCatalog)
+                    {
+                        var fragment =
+                            AuctionHouseCore.CategoryWhereSql(category.Id);
+                        counts[category.Id] = await Count(conn,
+                            "SELECT COUNT(*) FROM friheim_ah_listing WHERE " + where +
+                            (fragment is null ? "" : " AND (" + fragment + ")"),
+                            ps.ToArray());
+                    }
+                }
+                return Results.Json(new
+                {
+                    realm = ctx.Realm.Id, currencyFilter,
+                    metadataAvailable = meta,
+                    categories = AuctionHouseCore.CategoryCatalog.Select(c => new
+                    {
+                        id = c.Id, label = c.Label,
+                        count = meta ? counts[c.Id] : (long?)null,
+                    }).ToArray(),
+                    currencies = CatalogJson(schema), segments = SegmentJson(),
+                });
+            }
+            catch (MySqlException) { return Unavailable(); }
+        }).WithName("AhCategories").WithSummary("Auction House categories with active listing counts");
+
+        // Authoritative fee/duration preview for publish/buy
+        // panels. Read-only: the trade itself recomputes.
+        app.MapGet("/api/ah/preview", async (HttpContext http) =>
+        {
+            var ctx = await Resolve(cfg, http);
+            if (ctx.Error is not null) return ctx.Error;
+            var code = http.Request.Query["currency"].ToString();
+            if (code.Length == 0) code = "zeny";
+            if (!AuctionHouseCore.TryParseCurrencyFilter(code, out var filter) ||
+                filter is null || !AuctionHouseCore.IsExactCurrencyFilter(filter))
+                return Error("ah_invalid_currency", Messages.AhInvalidCurrency, 400);
+            var price = long.TryParse(http.Request.Query["price"], out var pr) ? pr : 0;
+            var quantity = long.TryParse(http.Request.Query["quantity"], out var q) ? q : 1;
+            try
+            {
+                await using var conn = await Open(ctx);
+                var schema = await LoadSchema(ctx, conn);
+                var currency = (schema.Catalog ??
+                        AuctionHouseCore.CurrencyCatalog.Skip(7))
+                    .FirstOrDefault(c => c.Id == filter);
+                if (currency is null &&
+                    AuctionHouseCore.CurrencyCatalog.All(c => c.Id != filter) &&
+                    !filter.StartsWith("item:", StringComparison.Ordinal) &&
+                    !filter.StartsWith("barter_", StringComparison.Ordinal))
+                    return Error("ah_invalid_currency",
+                        Messages.AhInvalidCurrency, 400);
+                currency ??= AuctionHouseCore.DescribeCurrency(filter);
+                var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                var preview = AuctionHouseCore.Preview(currency, price, quantity, now);
+                if (preview is null)
+                    return Error("ah_invalid_preview", Messages.AhInvalidPreview, 400);
+                return Results.Json(new
+                {
+                    realm = ctx.Realm.Id,
+                    currency = CurrencyJson(currency),
+                    price, quantity,
+                    total = preview.Total, tax = preview.Tax,
+                    proceeds = preview.Proceeds,
+                    taxPercent = preview.TaxPercent,
+                    durationDays = preview.DurationDays,
+                    expiresAt = Iso(preview.ExpiresAtUnix),
+                });
+            }
+            catch (MySqlException) { return Unavailable(); }
+        }).WithName("AhPreview").WithSummary("Authoritative Auction House fee/duration preview");
+
+        // One listing, full detail for the right-hand panel:
+        // escrowed properties, metadata, fee preview at the
+        // listed amount. Expired/sold listings answer 404/409
+        // with a structured code, never stale data.
+        app.MapGet("/api/ah/listings/{id:long}", async (HttpContext http, long id) =>
+        {
+            var ctx = await Resolve(cfg, http);
+            if (ctx.Error is not null) return ctx.Error;
+            try
+            {
+                await using var conn = await Open(ctx);
+                var schema = await LoadSchema(ctx, conn);
+                var items = await ReadListings(conn,
+                    "SELECT id, account_id, seller_name, item_id, amount, price, " +
+                    ItemProps + ", status, created_at, expires_at" +
+                    CurrencySelect(schema, "friheim_ah_listing") +
+                    MetaSelect(schema, "friheim_ah_listing") +
+                    " FROM friheim_ah_listing WHERE id = @id" +
+                    " AND status = 'active' AND amount > 0" +
+                    " AND expires_at > @now",
+                    ctx.RealmAccountId, ("@id", id),
+                    ("@now", DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+                if (items.Count == 0)
+                    return Error("ah_listing_unavailable",
+                        Messages.AhListingUnavailable, 404);
+                return Results.Json(new
+                {
+                    realm = ctx.Realm.Id, item = items[0],
+                    durationDays = AuctionHouseCore.ListingDays,
+                });
+            }
+            catch (MySqlException) { return Unavailable(); }
+        }).WithName("AhListingDetail").WithSummary("One Auction House listing in full detail");
+
+        app.MapGet("/api/ah/orders/{id:long}", async (HttpContext http, long id) =>
+        {
+            var ctx = await Resolve(cfg, http);
+            if (ctx.Error is not null) return ctx.Error;
+            try
+            {
+                await using var conn = await Open(ctx);
+                var schema = await LoadSchema(ctx, conn);
+                var items = await ReadOrders(conn,
+                    "SELECT id, account_id, buyer_name, item_id, amount, price, " +
+                    "status, created_at, expires_at" +
+                    CurrencySelect(schema, "friheim_ah_order") +
+                    MetaSelect(schema, "friheim_ah_order") +
+                    " FROM friheim_ah_order WHERE id = @id" +
+                    " AND status = 'active' AND amount > 0" +
+                    " AND expires_at > @now",
+                    ctx.RealmAccountId, ("@id", id),
+                    ("@now", DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+                if (items.Count == 0)
+                    return Error("ah_order_unavailable",
+                        Messages.AhOrderUnavailable, 404);
+                return Results.Json(new
+                {
+                    realm = ctx.Realm.Id, item = items[0],
+                    durationDays = AuctionHouseCore.ListingDays,
+                });
+            }
+            catch (MySqlException) { return Unavailable(); }
+        }).WithName("AhOrderDetail").WithSummary("One Auction House buy order in full detail");
 
         app.MapPost("/api/ah/listings/{id:long}/buy",
             async (HttpContext http, long id, BuyRequest req) =>
@@ -498,19 +700,13 @@ public static class AuctionHouse
                     return Error("ah_listing_unavailable", Messages.AhListingUnavailable, 409);
 
                 var proceeds = AuctionHouseCore.Proceeds(total);
-                await Exec(conn, tx,
-                    "INSERT INTO friheim_ah_claim (account_id, kind, zeny, note, created_at) " +
-                    "VALUES (@seller, 'zeny', @proceeds, @note, @now)",
-                    ("@seller", listing.AccountId), ("@proceeds", proceeds),
+                await Exec(conn, tx, ZenyClaimInsert(schema, "@seller"),
+                    ("@seller", listing.AccountId), ("@amount", proceeds),
                     ("@note", $"Sale: item #{listing.ItemId} x{req.Quantity}"),
                     ("@now", now));
                 await InsertItemClaim(conn, tx, ctx.RealmAccountId.Value, listing,
                     req.Quantity, "Auction House purchase (website)", now);
-                await Exec(conn, tx,
-                    "INSERT INTO friheim_ah_history " +
-                    "(account_id, kind, item_id, amount, price, counterpart, created_at) VALUES " +
-                    "(@buyer, 'buy', @item, @qty, @price, @sellerName, @now), " +
-                    "(@seller, 'sell', @item, @qty, @price, @buyerName, @now)",
+                await Exec(conn, tx, HistoryInsert(schema),
                     ("@buyer", ctx.RealmAccountId.Value), ("@seller", listing.AccountId),
                     ("@item", listing.ItemId), ("@qty", req.Quantity),
                     ("@price", listing.Price), ("@sellerName", listing.SellerName),
@@ -624,13 +820,11 @@ public static class AuctionHouse
                 if (!AuctionHouseCore.TryTotal(price, amount, out var escrow) && amount > 0)
                     return Error("ah_order_unavailable", Messages.AhOrderUnavailable, 409);
                 if (escrow > 0)
-                    await Exec(conn, tx,
-                        "INSERT INTO friheim_ah_claim (account_id, kind, zeny, note, created_at) " +
-                        "VALUES (@me, 'zeny', @escrow, 'Buy order cancelled', @now)",
-                        ("@me", ctx.RealmAccountId.Value), ("@escrow", escrow),
-                        ("@now", now));
+                    await Exec(conn, tx, ZenyClaimInsert(schema, "@me"),
+                        ("@me", ctx.RealmAccountId.Value), ("@amount", escrow),
+                        ("@note", "Buy order cancelled"), ("@now", now));
                 if (await Exec(conn, tx,
-                        "UPDATE friheim_ah_order SET status = 'cancelled' " +
+                        "UPDATE friheim_ah_order SET status = 'cancelled', amount = 0 " +
                         "WHERE id = @id AND account_id = @me AND status = 'active'",
                         ("@id", id), ("@me", ctx.RealmAccountId.Value)) != 1)
                     return Error("ah_order_unavailable", Messages.AhOrderUnavailable, 409);
@@ -731,6 +925,14 @@ public static class AuctionHouse
                 price = reader.GetInt64(5),
                 currency = CurrencyJson(RowCurrency(reader, 32)),
                 segment = RowSegment(reader, 34),
+                category = AuctionHouseCore.CategoryOf(
+                    LongAt(reader, 36), LongAt(reader, 38)),
+                itemType = LongAt(reader, 36),
+                itemSubtype = LongAt(reader, 37),
+                locations = LongAt(reader, 38),
+                slots = LongAt(reader, 39),
+                equipLevelMin = LongAt(reader, 40),
+                equipLevelMax = LongAt(reader, 41),
                 props = ReadProps(reader, 6),
                 status = reader.GetString(29),
                 createdAt = Iso(reader.GetInt64(30)),
@@ -758,6 +960,14 @@ public static class AuctionHouse
                 price = reader.GetInt64(5),
                 currency = CurrencyJson(RowCurrency(reader, 9)),
                 segment = RowSegment(reader, 11),
+                category = AuctionHouseCore.CategoryOf(
+                    LongAt(reader, 13), LongAt(reader, 15)),
+                itemType = LongAt(reader, 13),
+                itemSubtype = LongAt(reader, 14),
+                locations = LongAt(reader, 15),
+                slots = LongAt(reader, 16),
+                equipLevelMin = LongAt(reader, 17),
+                equipLevelMax = LongAt(reader, 18),
                 escrow = reader.GetInt64(4) * reader.GetInt64(5),
                 status = reader.GetString(6),
                 createdAt = Iso(reader.GetInt64(7)),
@@ -823,7 +1033,90 @@ public static class AuctionHouse
     {
         id = c.Id, kind = c.Kind, label = c.Label, itemId = c.ItemId,
         webBuy = c.WebBuy, inGameOnly = c.InGameOnly,
+        taxPercent = c.TaxPercent, maxPrice = c.MaxPrice,
+        maxTotal = c.MaxTotal,
+        durationDays = AuctionHouseCore.ListingDays,
     };
+
+    private static object CategoryJson() =>
+        AuctionHouseCore.CategoryCatalog
+            .Select(c => (object)new { id = c.Id, label = c.Label }).ToArray();
+
+    /// <summary>Denormalised item metadata appended after the
+    /// currency columns (fixed offsets in the readers). Absent
+    /// columns (pre-migration) read as unknown, never guessed.</summary>
+    private static string MetaSelect(AhSchema schema, string table) =>
+        TableOf(schema, table).Meta
+            ? ", item_type, item_subtype, locations, slots, " +
+              "equip_level_min, equip_level_max"
+            : ", -1, 0, 0, 0, 0, 0";
+
+    /// <summary>WHERE fragment + parameters for the full-screen
+    /// search filters. Returns an error code instead when the
+    /// filter cannot be honoured honestly (metadata columns not
+    /// migrated yet, or refine/card filters on buy orders,
+    /// which are plain stackable items by design).</summary>
+    private static (string Where, string? Error) SearchWhere(
+        AhSchema schema, string table, AuctionHouseCore.AhSearch search,
+        List<(string, object)> ps, bool listing)
+    {
+        var meta = TableOf(schema, table).Meta;
+        if (!listing && (search.RefineMin is not null ||
+                search.RefineMax is not null || search.Cards != "any" ||
+                search.CardId is not null))
+            return ("", "ah_invalid_filter");
+        if ((search.Category is not null || search.SlotsMin is not null ||
+                search.LevelMin is not null || search.LevelMax is not null) && !meta)
+            return ("", "ah_metadata_unavailable");
+        var where = "";
+        var category = AuctionHouseCore.CategoryWhereSql(search.Category);
+        if (category is not null) where += " AND (" + category + ")";
+        if (search.MinPrice is not null)
+        { where += " AND price >= @minPrice"; ps.Add(("@minPrice", search.MinPrice.Value)); }
+        if (search.MaxPrice is not null)
+        { where += " AND price <= @maxPrice"; ps.Add(("@maxPrice", search.MaxPrice.Value)); }
+        if (search.RefineMin is not null)
+        { where += " AND refine >= @refineMin"; ps.Add(("@refineMin", search.RefineMin.Value)); }
+        if (search.RefineMax is not null)
+        { where += " AND refine <= @refineMax"; ps.Add(("@refineMax", search.RefineMax.Value)); }
+        if (search.Cards == "none")
+            where += " AND card1 = 0 AND card2 = 0 AND card3 = 0 AND card4 = 0";
+        else if (search.Cards == "some")
+            where += " AND (card1 != 0 OR card2 != 0 OR card3 != 0 OR card4 != 0)";
+        if (search.CardId is not null)
+        {
+            where += " AND (card1 = @cardId OR card2 = @cardId OR " +
+                     "card3 = @cardId OR card4 = @cardId)";
+            ps.Add(("@cardId", search.CardId.Value));
+        }
+        if (search.SlotsMin is not null)
+        { where += " AND slots >= @slotsMin"; ps.Add(("@slotsMin", search.SlotsMin.Value)); }
+        if (search.LevelMin is not null)
+        { where += " AND equip_level_min >= @levelMin"; ps.Add(("@levelMin", search.LevelMin.Value)); }
+        if (search.LevelMax is not null)
+        { where += " AND equip_level_min <= @levelMax"; ps.Add(("@levelMax", search.LevelMax.Value)); }
+        return (where, null);
+    }
+
+    private static IResult SearchError(string code) => code switch
+    {
+        "ah_invalid_category" => Error(code, Messages.AhInvalidCategory, 400),
+        "ah_invalid_sort" => Error(code, Messages.AhInvalidSort, 400),
+        "ah_invalid_price_range" => Error(code, Messages.AhInvalidPriceRange, 400),
+        "ah_price_filter_needs_currency" =>
+            Error(code, Messages.AhPriceFilterNeedsCurrency, 400),
+        "ah_metadata_unavailable" =>
+            Error(code, Messages.AhMetadataUnavailable, 409),
+        _ => Error("ah_invalid_filter", Messages.AhInvalidFilter, 400),
+    };
+
+    /// <summary>ORDER BY for a search: price sorts group by the
+    /// currency expression first (legacy schema: constant
+    /// 'zeny'), then compare inside the currency only.</summary>
+    private static string OrderBy(
+        AhSchema schema, string table, string sort, bool orders) =>
+        (AuctionHouseCore.SortOrderSql(sort, orders) ?? "id ASC")
+            .Replace("currency_code", CurrencyExpr(schema, table));
 
     private static object[] CatalogJson(AhSchema? schema = null)
     {
@@ -957,6 +1250,7 @@ public static class AuctionHouse
             DateTimeOffset.UtcNow - cached.LoadedAt < TimeSpan.FromSeconds(60))
             return cached;
         var tables = new Dictionary<string, TableCurrency>();
+        var columns = new Dictionary<string, HashSet<string>>();
         try
         {
             await using var cmd = new MySqlCommand(
@@ -965,7 +1259,6 @@ public static class AuctionHouse
                 "('friheim_ah_listing', 'friheim_ah_order', " +
                 "'friheim_ah_claim', 'friheim_ah_history', " +
                 "'friheim_ah_currency')", conn);
-            var columns = new Dictionary<string, HashSet<string>>();
             await using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
@@ -979,7 +1272,9 @@ public static class AuctionHouse
                     CurrencyColumns.FirstOrDefault(set.Contains),
                     CurrencyItemColumns.FirstOrDefault(set.Contains),
                     SegmentColumns.FirstOrDefault(set.Contains),
-                    set.Contains("currency_amount") ? "currency_amount" : null);
+                    set.Contains("currency_amount") ? "currency_amount" : null,
+                    set.Contains("item_type") && set.Contains("locations") &&
+                    set.Contains("slots") && set.Contains("equip_level_min"));
         }
         catch (MySqlException) { /* legacy schema */ }
         // Extensible catalogue from the game server, when present:
@@ -992,8 +1287,15 @@ public static class AuctionHouse
             try
             {
                 var rows = new List<AuctionHouseCore.AhCurrency>();
+                var cols = columns.TryGetValue("friheim_ah_currency", out var cset)
+                    ? cset : new HashSet<string>();
+                string Col(string name, string fallback) =>
+                    cols.Contains(name) ? name : fallback;
                 await using var cmd = new MySqlCommand(
-                    "SELECT code, kind, item_id, label FROM friheim_ah_currency " +
+                    "SELECT code, kind, item_id, label, " +
+                    Col("tax_percent", "5") + ", " + Col("max_price", "100000") +
+                    ", " + Col("max_total", "30000") +
+                    " FROM friheim_ah_currency " +
                     "WHERE enabled = 1 ORDER BY sort_order ASC, code ASC LIMIT 100", conn);
                 await using var reader = await cmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
@@ -1003,6 +1305,12 @@ public static class AuctionHouse
                     var label = StrAt(reader, 3);
                     if (label.Length > 0 && described.ItemId is null)
                         described = described with { Label = label };
+                    described = described with
+                    {
+                        TaxPercent = (int)LongAt(reader, 4),
+                        MaxPrice = LongAt(reader, 5),
+                        MaxTotal = LongAt(reader, 6),
+                    };
                     rows.Add(described);
                 }
                 if (rows.Count > 0) catalog = rows.ToArray();
@@ -1033,6 +1341,32 @@ public static class AuctionHouse
             ps.ToArray());
     }
 
+    private static string ZenyClaimInsert(AhSchema schema, string accountParam)
+    {
+        var cols = TableOf(schema, "friheim_ah_claim");
+        var extra = "";
+        var values = "";
+        if (cols.Currency is not null)
+        { extra += ", " + cols.Currency; values += ", 'zeny'"; }
+        if (cols.Amount is not null)
+        { extra += ", " + cols.Amount; values += ", @amount"; }
+        return "INSERT INTO friheim_ah_claim (account_id, kind, zeny" + extra +
+               ", note, created_at) VALUES (" + accountParam +
+               ", 'zeny', @amount" + values + ", @note, @now)";
+    }
+
+    private static string HistoryInsert(AhSchema schema)
+    {
+        var cols = TableOf(schema, "friheim_ah_history");
+        var extra = cols.Currency is null ? "" : ", " + cols.Currency;
+        var value = cols.Currency is null ? "" : ", 'zeny'";
+        return "INSERT INTO friheim_ah_history " +
+               "(account_id, kind, item_id, amount, price" + extra +
+               ", counterpart, created_at) VALUES " +
+               "(@buyer, 'buy', @item, @qty, @price" + value + ", @sellerName, @now), " +
+               "(@seller, 'sell', @item, @qty, @price" + value + ", @buyerName, @now)";
+    }
+
     private static async Task<int> Exec(
         MySqlConnection conn, MySqlTransaction tx, string sql,
         params (string Name, object Value)[] ps)
@@ -1054,6 +1388,18 @@ public static class AuctionHouse
                 PanelAuth.ClientIp(http));
         }
         catch (MySqlException) { /* audit must never undo a trade */ }
+    }
+
+    /// <summary>limit/offset (existing clients) or 1-based
+    /// page/pageSize (full-screen clients); page wins when
+    /// present. Both are clamped, never trusted.</summary>
+    private static int PageOffset(HttpContext http, int limit)
+    {
+        var page = QueryInt(http, "page");
+        if (page is not null)
+            return AuctionHouseCore.ClampOffset(
+                (Math.Clamp(page.Value, 1, 10_000) - 1) * limit);
+        return AuctionHouseCore.ClampOffset(QueryInt(http, "offset"));
     }
 
     private static int? QueryInt(HttpContext http, string name) =>

@@ -23,6 +23,19 @@ public static class AuctionHouseCore
 
     public static long Tax(long total) => total <= 0 ? 0 : total - Proceeds(total);
 
+    /// <summary>Proceeds at an explicit tax percent (the
+    /// friheim_ah_currency catalogue row: 5% default, 0% for
+    /// cosmetic credits). Same integer formula as the script.</summary>
+    public static long Proceeds(long total, int taxPercent)
+    {
+        if (total <= 0) return 0;
+        var tax = Math.Clamp(taxPercent, 0, 100);
+        return total - total * tax / 100;
+    }
+
+    public static long Tax(long total, int taxPercent) =>
+        total <= 0 ? 0 : total - Proceeds(total, taxPercent);
+
     /// <summary>Checked price * quantity; false on overflow or
     /// non-positive inputs, so a huge listing can never wrap
     /// around into a cheap total.</summary>
@@ -93,7 +106,9 @@ public static class AuctionHouseCore
     // every unit.
     public sealed record AhCurrency(
         string Id, string Kind, string Label, long? ItemId,
-        bool WebBuy, bool InGameOnly);
+        bool WebBuy, bool InGameOnly,
+        int TaxPercent = TaxPercent, long MaxPrice = 100_000,
+        long MaxTotal = 30_000);
 
     // Family entries first (filter groups), then the in-game
     // server catalogue codes (friheim_ah_currency seed). Item-
@@ -101,14 +116,14 @@ public static class AuctionHouseCore
     // Gravity data and are shown in game, never shipped here.
     public static readonly AhCurrency[] CurrencyCatalog =
     {
-        new("zeny", "zeny", "Zeny", null, true, false),
+        new("zeny", "zeny", "Zeny", null, true, false, TaxPercent, 500_000_000, 2_000_000_000),
         new("barter", "barter", "Barter item", null, false, true),
         new("episode-coin", "episode_coin", "Episode coins", null, false, true),
         new("episode-token", "episode_token", "Episode tokens", null, false, true),
         new("valuable", "valuable", "Valuables", null, false, true),
         new("blessings", "blessing", "Blessings", null, false, true),
         new("credits", "credit", "Credits (earned in game)", null, false, true),
-        new("blacksmith_blessing", "blessing", "Blessings \u00b7 Item #6635", 6635, false, true),
+        new("blacksmith_blessing", "blessing", "Blessings \u00b7 Item #6635", 6635, false, true, TaxPercent, 10_000, 30_000),
         new("mora_coin", "episode_coin", "Episode coin \u00b7 Item #6380", 6380, false, true),
         new("manuk_coin", "episode_coin", "Episode coin \u00b7 Item #6080", 6080, false, true),
         new("splendide_coin", "episode_coin", "Episode coin \u00b7 Item #6081", 6081, false, true),
@@ -119,8 +134,8 @@ public static class AuctionHouseCore
         new("war_badge", "episode_token", "Episode token \u00b7 Item #7773", 7773, false, true),
         new("gray_shard", "valuable", "Valuable \u00b7 Item #6672", 6672, false, true),
         new("temporal_crystal", "valuable", "Valuable \u00b7 Item #6607", 6607, false, true),
-        new("earned_credit", "credit", "Earned Credits", null, false, true),
-        new("cosmetic_credit", "cosmetic", "Cosmetic Credits", null, false, true),
+        new("earned_credit", "credit", "Earned Credits", null, false, true, TaxPercent, 1_000_000, 1_000_000),
+        new("cosmetic_credit", "cosmetic", "Cosmetic Credits", null, false, true, 0, 1_000_000, 1_000_000),
     };
 
     /// <summary>Separate market segments; cosmetics never mix
@@ -230,4 +245,204 @@ public static class AuctionHouseCore
     /// <summary>Only zeny may be bought/cancelled-escrow from
     /// the website or launcher today (see catalog note).</summary>
     public static bool IsWebTradeable(AhCurrency currency) => currency.Id == "zeny";
+
+    // ---- Full-screen search (Allan, 2026-12-27) ----
+    // Categories/filters for the WoW-style Auction House screen:
+    // left panel picks category + filters, right panel lists.
+    // Item metadata (type/subtype/locations/slots/equip level)
+    // is denormalised onto the escrow row by the game server at
+    // list/order time from its item database, so this API can
+    // filter without shipping Gravity item data. Class/job
+    // restrictions are not exposed by the script item API, so
+    // there is deliberately no class filter here yet.
+    public sealed record AhCategory(string Id, string Label);
+
+    public static readonly AhCategory[] CategoryCatalog =
+    {
+        new("all", "All"),
+        new("weapon", "Weapons"),
+        new("armor", "Armor"),
+        new("costume", "Costumes"),
+        new("shadow", "Shadow gear"),
+        new("card", "Cards"),
+        new("consumable", "Consumables"),
+        new("ammo", "Ammunition"),
+        new("pet", "Pets"),
+        new("etc", "Etc."),
+        new("other", "Other"),
+    };
+
+    /// <summary>Category of a denormalised item_type/locations
+    /// pair (rAthena item_types; costume locations 1024|2048|
+    /// 4096|8192). Unknown metadata (-1) is "other", never a
+    /// guessed category.</summary>
+    public static string CategoryOf(long itemType, long locations)
+    {
+        if ((locations & 15360) != 0 && (locations & ~15360L) == 0)
+            return "costume";
+        return itemType switch
+        {
+            5 => "weapon",
+            4 => "armor",
+            12 => "shadow",
+            6 => "card",
+            0 or 2 or 11 => "consumable",
+            10 => "ammo",
+            7 or 8 => "pet",
+            3 => "etc",
+            _ => "other",
+        };
+    }
+
+    /// <summary>Fixed SQL fragment for a category filter over
+    /// the denormalised columns. Null for "all", empty string
+    /// for an unknown category (caller answers 400).</summary>
+    public static string? CategoryWhereSql(string? category)
+    {
+        var id = (category ?? "").Trim().ToLowerInvariant();
+        return id switch
+        {
+            "" or "all" => null,
+            "weapon" => "item_type = 5 AND NOT (locations & 15360 AND NOT (locations & ~15360))",
+            "armor" => "item_type = 4 AND NOT (locations & 15360 AND NOT (locations & ~15360))",
+            "costume" => "(locations & 15360) != 0 AND (locations & ~15360) = 0",
+            "shadow" => "item_type = 12",
+            "card" => "item_type = 6",
+            "consumable" => "item_type IN (0, 2, 11)",
+            "ammo" => "item_type = 10",
+            "pet" => "item_type IN (7, 8)",
+            "etc" => "item_type = 3",
+            "other" => "item_type NOT IN (0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12)",
+            _ => "",
+        };
+    }
+
+    public static readonly string[] SortCatalog =
+        { "price_asc", "price_desc", "newest", "ending", "amount_desc" };
+
+    /// <summary>Deterministic ORDER BY. Price sorts group by
+    /// currency first and compare only inside one currency:
+    /// there is no exchange rate, so a cross-currency price
+    /// ranking would be a conversion that does not exist.
+    /// Null for an unknown sort (caller answers 400).</summary>
+    public static string? SortOrderSql(string? sort, bool orders)
+    {
+        var id = (sort ?? "").Trim().ToLowerInvariant();
+        if (id.Length == 0) id = orders ? "price_desc" : "price_asc";
+        return id switch
+        {
+            "price_asc" => "currency_code ASC, price ASC, id ASC",
+            "price_desc" => "currency_code ASC, price DESC, id ASC",
+            "newest" => "created_at DESC, id DESC",
+            "ending" => "expires_at ASC, id ASC",
+            "amount_desc" => "amount DESC, id ASC",
+            _ => null,
+        };
+    }
+
+    /// <summary>Exact-unit test for price-range filters: a
+    /// family filter (episode, barter, ...) spans units, so a
+    /// numeric price range over it would compare amounts of
+    /// different currencies. Only one exact unit may carry a
+    /// price range.</summary>
+    public static bool IsExactCurrencyFilter(string? filter) =>
+        filter is not null && filter is not
+            ("episode" or "episode-coin" or "episode-token" or
+             "barter" or "valuable" or "blessings" or "credits" or
+             "cosmetics");
+
+    public sealed record AhSearch(
+        string? Category, string Sort, long? MinPrice, long? MaxPrice,
+        int? RefineMin, int? RefineMax, string Cards, long? CardId,
+        int? SlotsMin, int? LevelMin, int? LevelMax, string? Error);
+
+    /// <summary>Parse/validate the full-screen search filters.
+    /// Every value is checked here; the endpoint only ever
+    /// interpolates fixed fragments and bound parameters.
+    /// Error is a stable machine code for the client.</summary>
+    public static AhSearch ParseSearchFilters(
+        Func<string, string?> query, string? currencyFilter)
+    {
+        AhSearch Fail(string error) => new(
+            null, "price_asc", null, null, null, null, "any", null,
+            null, null, null, error);
+
+        var category = (query("category") ?? "").Trim().ToLowerInvariant();
+        if (category.Length == 0) category = "all";
+        if (CategoryWhereSql(category) == "") return Fail("ah_invalid_category");
+
+        var sort = (query("sort") ?? "").Trim().ToLowerInvariant();
+        if (sort.Length > 0 && !SortCatalog.Contains(sort))
+            return Fail("ah_invalid_sort");
+
+        long? Long(string name)
+        {
+            var raw = query(name);
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            return long.TryParse(raw.Trim(), out var v) ? v : -1;
+        }
+        var minPrice = Long("minPrice");
+        var maxPrice = Long("maxPrice");
+        if (minPrice is < 0 || maxPrice is < 0 ||
+            (minPrice is not null && maxPrice is not null && minPrice > maxPrice))
+            return Fail("ah_invalid_price_range");
+        if ((minPrice is not null || maxPrice is not null) &&
+            !IsExactCurrencyFilter(currencyFilter))
+            return Fail("ah_price_filter_needs_currency");
+
+        int? Int(string name, int lo, int hi, out bool bad)
+        {
+            bad = false;
+            var raw = query(name);
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            if (!int.TryParse(raw.Trim(), out var v) || v < lo || v > hi)
+            {
+                bad = true;
+                return null;
+            }
+            return v;
+        }
+        var refineMin = Int("refineMin", 0, 20, out var bad1);
+        var refineMax = Int("refineMax", 0, 20, out var bad2);
+        var slotsMin = Int("slotsMin", 0, 4, out var bad3);
+        var levelMin = Int("levelMin", 0, 300, out var bad4);
+        var levelMax = Int("levelMax", 0, 300, out var bad5);
+        if (bad1 || bad2 || bad3 || bad4 || bad5 ||
+            (refineMin is not null && refineMax is not null && refineMin > refineMax) ||
+            (levelMin is not null && levelMax is not null && levelMin > levelMax))
+            return Fail("ah_invalid_filter");
+
+        var cards = (query("cards") ?? "").Trim().ToLowerInvariant();
+        if (cards.Length == 0) cards = "any";
+        if (cards is not ("any" or "none" or "some"))
+            return Fail("ah_invalid_filter");
+        var cardId = Long("cardId");
+        if (cardId is <= 0) return Fail("ah_invalid_filter");
+
+        return new AhSearch(
+            category == "all" ? null : category,
+            sort.Length == 0 ? "price_asc" : sort,
+            minPrice, maxPrice, refineMin, refineMax, cards, cardId,
+            slotsMin, levelMin, levelMax, null);
+    }
+
+    /// <summary>Authoritative fee/duration preview for the
+    /// publish/buy panels: the client shows these numbers, the
+    /// server recomputes them at trade time. Null when the
+    /// price/quantity cannot trade in this currency.</summary>
+    public sealed record AhPreview(
+        long Total, long Tax, long Proceeds, int TaxPercent,
+        int DurationDays, long ExpiresAtUnix);
+
+    public static AhPreview? Preview(
+        AhCurrency currency, long price, long quantity, long nowUnix)
+    {
+        if (price < 1 || price > currency.MaxPrice) return null;
+        if (!TryTotal(price, quantity, out var total)) return null;
+        if (total > currency.MaxTotal) return null;
+        return new AhPreview(
+            total, Tax(total, currency.TaxPercent),
+            Proceeds(total, currency.TaxPercent), currency.TaxPercent,
+            ListingDays, nowUnix + ListingDays * 86400L);
+    }
 }

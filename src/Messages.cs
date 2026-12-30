@@ -71,6 +71,20 @@ public static class Messages
         "This price is not in zeny, so it cannot be paid from the website or launcher yet. Trade it in game with @ah, where your items and credits are checked live. Nothing was charged.";
     public const string AhInvalidCurrency =
         "That Auction House unit does not exist. Choose zeny, a barter item, episode coins/tokens, valuables, Blessings, credits or cosmetics.";
+    public const string AhInvalidCategory =
+        "That Auction House category does not exist.";
+    public const string AhInvalidSort =
+        "That Auction House sort does not exist. Prices only sort inside one currency.";
+    public const string AhInvalidPriceRange =
+        "Choose a valid price range for this currency.";
+    public const string AhPriceFilterNeedsCurrency =
+        "A price range needs one exact currency: amounts of different currencies are never compared or converted.";
+    public const string AhInvalidFilter =
+        "One of the Auction House filters is invalid.";
+    public const string AhMetadataUnavailable =
+        "Category filters are not available on this server yet. Browse without them, or trade in game with @ah.";
+    public const string AhInvalidPreview =
+        "That price or quantity cannot trade in this currency.";
 
     public const string SsoNotConfigured =
         "This sign-in provider is not open yet.";
