@@ -43,6 +43,7 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
 | `GET /api/ah/listings` / `orders` full-screen filters | `category`, `sort` (`price_asc`/`price_desc`/`newest`/`ending`/`amount_desc`; price sorts group by currency, never compare across units), `minPrice`/`maxPrice` (one exact `currency` only), `refineMin`/`refineMax`, `cards` (`any`/`none`/`some`), `cardId`, `slotsMin`, `levelMin`/`levelMax`, `page`/`limit`; rows carry denormalised `category`/`itemType`/`itemSubtype`/`locations`/`slots`/`equipLevelMin`/`equipLevelMax` set by the game server (no Gravity item names). Empty `q` browses everything |
 | `GET /api/ah/categories?realm=&currency=` | Full-screen left-panel categories with active listing counts (`count: null`, `metadataAvailable: false` before the server metadata migration — never invented) |
 | `GET /api/ah/preview?realm=&currency=&price=&quantity=` | Authoritative fee/duration preview (total, tax, proceeds, expiry); read-only, the trade recomputes |
+| `GET /api/ah/price-history?realm=&itemId=&currency=&days=&bucket=` | Public (no session) price-history aggregates for one item: day/week buckets and per-currency summary (trades, quantity, min/max, volume-weighted average, volume), sell side only, no account/counterpart data, no conversion between units; `days` 1–90 (default 30), `bucket=day\|week`, 60 s cache |
 | `GET /api/ah/listings/{id}?realm=` / `orders/{id}` | One active listing/buy order in full detail; sold/expired/cancelled answers a structured 404 |
 | `POST /api/ah/listings/{id}/buy?realm=` | Buy from a listing; the paying character must be offline, the item and the seller's proceeds (5% tax) land in Claims |
 | `POST /api/ah/listings/{id}/cancel?realm=` / `orders/{id}/cancel` | Cancel my listing/buy order; escrow returns through Claims |
@@ -165,3 +166,21 @@ is sent; mentions are disabled in every payload and neutralised
 in text, so nobody can ping @everyone through the bridge;
 @request is limited to one report per character per minute and
 chat to ten messages per character per minute.
+
+
+### Public price history
+
+`GET /api/ah/price-history?realm=pure&itemId=501&days=30&bucket=day`
+needs no session (global rate limit still applies, answers cached
+60 s). It aggregates completed trades from `friheim_ah_history`,
+counting only the `sell` side — history writes a `buy` and a
+`sell` row per trade, so counting both would double every number.
+Account ids and counterpart names are never selected; buckets are
+UTC day/week boundaries, never exact trade timestamps; item names
+stay in game (IDs only). Each currency/segment is reported
+separately with trades, quantity, min/max price, volume and the
+volume-weighted average price — amounts of different currencies
+are never compared or converted. An item with no trades in the
+window returns empty `summary`/`series`, never invented prices.
+Column-scoped grant + aggregate index: `db/ah-price-history.sql`
+(apply per realm; not applied by this branch).

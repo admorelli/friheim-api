@@ -83,6 +83,8 @@ public static class Messages
         "One of the Auction House filters is invalid.";
     public const string AhMetadataUnavailable =
         "Category filters are not available on this server yet. Browse without them, or trade in game with @ah.";
+    public const string AhInvalidItem =
+        "Choose an item by its ID to see its price history.";
     public const string AhInvalidPreview =
         "That price or quantity cannot trade in this currency.";
 

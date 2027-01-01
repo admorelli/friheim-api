@@ -69,6 +69,11 @@ public static class AuctionHouse
         Dictionary<string, TableCurrency> Tables, DateTimeOffset LoadedAt,
         AuctionHouseCore.AhCurrency[]? Catalog = null);
     private static readonly ConcurrentDictionary<string, AhSchema> SchemaCache = new();
+    // Public price-history answers, 60s: aggregates move slowly and
+    // the endpoint needs no session, so protect the realm DB from
+    // unauthenticated repetition (global rate limit still applies).
+    private static readonly ConcurrentDictionary<string,
+        (DateTimeOffset At, object Body)> PriceHistoryCache = new();
     private static readonly string[] CurrencyColumns =
         { "currency", "currency_code", "price_currency", "unit" };
     private static readonly string[] CurrencyItemColumns =
@@ -428,6 +433,135 @@ public static class AuctionHouse
             }
             catch (MySqlException) { return Unavailable(); }
         }).WithName("AhHistory").WithSummary("My Auction House trade history in one realm");
+
+        // Public price history (2027-01-01): aggregates only, no
+        // session. One item, one realm, per price unit and segment,
+        // day/week buckets. Only the 'sell' side of each trade is
+        // counted (history writes buy+sell rows); account ids and
+        // counterpart names are never selected. See
+        // AhPriceHistoryCore for the privacy boundary.
+        app.MapGet("/api/ah/price-history", async (HttpContext http) =>
+        {
+            var realm = RealmConfig.Find(
+                GlobalAccount.Realms(cfg),
+                http.Request.Query["realm"].ToString());
+            if (realm is null)
+                return Error("unknown_realm", Messages.UnknownRealm, 400);
+            var query = AhPriceHistoryCore.ParseQuery(
+                name => http.Request.Query[name].ToString());
+            if (query.Error is not null)
+                return Error(query.Error,
+                    query.Error == "ah_invalid_item"
+                        ? Messages.AhInvalidItem
+                        : Messages.AhInvalidFilter, 400);
+            if (!AuctionHouseCore.TryParseCurrencyFilter(
+                    http.Request.Query["currency"], out var currencyFilter))
+                return Error("ah_invalid_currency",
+                    Messages.AhInvalidCurrency, 400);
+            // Home realm prefers the read-only status login; other
+            // realms use their configured login (column-scoped
+            // grant in db/ah-price-history.sql).
+            var url = realm.IsHome
+                ? (cfg.DatabaseUrl.Length > 0
+                    ? cfg.DatabaseUrl : cfg.PanelDatabaseUrl)
+                : realm.DatabaseUrl;
+            if (url.Length == 0) return Unavailable();
+
+            var cacheKey = AhPriceHistoryCore.CacheKey(
+                realm.Id, query.ItemId, currencyFilter,
+                query.Days, query.Bucket);
+            if (PriceHistoryCache.TryGetValue(cacheKey, out var hit) &&
+                DateTimeOffset.UtcNow - hit.At < TimeSpan.FromSeconds(60))
+                return Results.Json(hit.Body);
+
+            var ctx = new Context(0, realm, null, url, null);
+            try
+            {
+                await using var conn = await Open(ctx);
+                var schema = await LoadSchema(ctx, conn);
+                var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                var ps = new List<(string, object)>
+                {
+                    ("@item", query.ItemId),
+                    ("@since", AhPriceHistoryCore.WindowStart(now, query.Days)),
+                    ("@bucket", query.BucketSeconds),
+                };
+                var where = "kind = 'sell' AND item_id = @item " +
+                    "AND created_at >= @since AND price > 0 AND amount > 0" +
+                    CurrencyWhere(schema, "friheim_ah_history",
+                        currencyFilter, ps);
+                var rows = new List<AhPriceHistoryCore.BucketRow>();
+                await using (var cmd = new MySqlCommand(
+                    "SELECT FLOOR(created_at / @bucket) * @bucket AS bucket_start, " +
+                    CurrencyExpr(schema, "friheim_ah_history") + " AS ah_currency, " +
+                    CurrencyItemExpr(schema, "friheim_ah_history") + " AS ah_currency_item, " +
+                    SegmentExpr(schema, "friheim_ah_history") + " AS ah_segment, " +
+                    "COUNT(*) AS trades, SUM(amount) AS quantity, " +
+                    "MIN(price) AS min_price, MAX(price) AS max_price, " +
+                    "SUM(CAST(price AS DECIMAL(30,0)) * amount) AS volume " +
+                    "FROM friheim_ah_history WHERE " + where + " " +
+                    "GROUP BY bucket_start, ah_currency, ah_currency_item, ah_segment " +
+                    "ORDER BY bucket_start ASC, ah_currency ASC, ah_segment ASC " +
+                    "LIMIT 1000", conn))
+                {
+                    foreach (var (name, value) in ps)
+                        cmd.Parameters.AddWithValue(name, value);
+                    await using var reader = await cmd.ExecuteReaderAsync();
+                    while (await reader.ReadAsync())
+                        rows.Add(new AhPriceHistoryCore.BucketRow(
+                            LongAt(reader, 0), StrAt(reader, 1),
+                            LongAt(reader, 2), StrAt(reader, 3),
+                            LongAt(reader, 4), LongAt(reader, 5),
+                            LongAt(reader, 6), LongAt(reader, 7),
+                            reader.IsDBNull(8) ? 0m
+                                : Convert.ToDecimal(reader.GetValue(8))));
+                }
+                var buckets = rows.Select(AhPriceHistoryCore.ToBucket).ToArray();
+                var body = new
+                {
+                    realm = realm.Id,
+                    itemId = query.ItemId,
+                    days = query.Days,
+                    bucket = query.Bucket,
+                    currencyFilter,
+                    generatedAtUnix = now,
+                    summary = AhPriceHistoryCore.Summarize(buckets)
+                        .Select(x => new
+                        {
+                            currency = CurrencyJson(x.Currency),
+                            segment = x.Segment,
+                            trades = x.Trades,
+                            quantity = x.Quantity,
+                            minPrice = x.MinPrice,
+                            maxPrice = x.MaxPrice,
+                            averagePrice = x.AveragePrice,
+                            volume = x.Volume,
+                            lastBucketStartUnix = x.LastBucketStartUnix,
+                        }).ToArray(),
+                    series = buckets.Select(b => new
+                    {
+                        bucketStartUnix = b.BucketStartUnix,
+                        bucketStart = b.BucketStart,
+                        currency = CurrencyJson(b.Currency),
+                        segment = b.Segment,
+                        trades = b.Trades,
+                        quantity = b.Quantity,
+                        minPrice = b.MinPrice,
+                        maxPrice = b.MaxPrice,
+                        averagePrice = b.AveragePrice,
+                        volume = b.Volume,
+                    }).ToArray(),
+                    note = "Aggregates of completed trades, sell side " +
+                        "only, per currency with no conversion between " +
+                        "units. Item names are shown in game.",
+                };
+                PriceHistoryCache[cacheKey] =
+                    (DateTimeOffset.UtcNow, body);
+                return Results.Json(body);
+            }
+            catch (MySqlException) { return Unavailable(); }
+        }).WithName("AhPriceHistory").WithSummary(
+            "Public Auction House price history aggregates for one item in one realm");
 
         // Own characters with the zeny a website purchase would
         // debit; online characters are shown but cannot pay.
