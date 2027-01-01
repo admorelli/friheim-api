@@ -14,3 +14,7 @@ FLUSH PRIVILEGES;
 ALTER TABLE <realm_db>.friheim_ah_history
   ADD INDEX IF NOT EXISTS idx_ah_history_price
     (item_id, kind, created_at);
+
+-- If a realm later gains segment / currency_item_id columns on
+-- friheim_ah_history, extend the column grant above with them;
+-- the API discovers those columns and selects them when present.
