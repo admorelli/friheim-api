@@ -1,5 +1,11 @@
 [
   {
+    "date": "2027-01-01",
+    "tag": "server",
+    "title": "Upstream rAthena fixes cherry-picked: packet safety, crash fixes, EXP and skills",
+    "body": "Friheim now carries 21 selected fixes from official rAthena master, cherry-picked one by one instead of merged wholesale: a missing packet length check that disconnects malformed dynamic packets, two map-server crash fixes (stacked captchas and console atcommands), experience corrections (guild tax no longer ignores EXP bonuses, attacker bonus corrected), skill fixes (Hip Shaker SP drain, Meteor Assault SP cost in Renewal, Power of Flock chance and duration, Kaizel with linked Sonic Blow in battlegrounds, Freezing walk speed), the ZC_UI_ACTION struct conversion so attendance closes its UI, and script fixes including Emperium consumption, mail notifications, Lord of the Dead respawn and quest dialog color codes. Left out on purpose: the DNSBL move (the TLS gateway is Friheim's edge, so backends only ever see the gateway) and CI-only changes. Realm rates, boosters and the Auction House protocol are unchanged; the Auction House packet already carries id, length and payload, so it passes the new length check. The build is live on Pure, Swift and Storm through blue/green deploys with no player disconnected and clean server logs. No client update is needed. Closed testing remains by invitation and nothing here is public yet."
+  },
+  {
     "date": "2026-12-30",
     "tag": "server",
     "title": "Fullscreen Auction House market in game, on site and in the launcher",
