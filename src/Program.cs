@@ -29,6 +29,11 @@ var cfg = new ApiConfig(
     CharPort: int.Parse(Env("FRIHEIM_CHAR_PORT", "6121")),
     MapPort: int.Parse(Env("FRIHEIM_MAP_PORT", "5121")),
     ServerName: Env("FRIHEIM_SERVER_NAME", "Midgard Pure"),
+    // This instance's realm id (guild rankings on realm instances;
+    // the global instance serves every configured realm).
+    RealmId: GuildRankingsCore.NormalizeRealmId(
+        Environment.GetEnvironmentVariable("FRIHEIM_REALM_ID"),
+        Env("FRIHEIM_SERVER_NAME", "Midgard Pure")),
     Packetver: Env("FRIHEIM_PACKETVER", "20250402"),
     DataPin: Env("FRIHEIM_DATA_PIN", "iRO Dec-25-2026"),
     NewsPath: Env("FRIHEIM_NEWS_PATH", "/srv/friheim/news.json"),
@@ -196,6 +201,10 @@ app.MapGet("/api/news", async (ApiConfig c) =>
     .WithDescription("News items from Friheim's own news.json, newest content as "
         + "published there. An unreadable file yields an honest empty list.");
 
+// Public guild rankings serve on every instance: the global API
+// answers for each configured realm, a realm API only for itself.
+GuildRankings.Map(app, cfg);
+
 if (cfg.AuthEnabled)
 {
     PanelAuth.Map(app, cfg);
@@ -265,7 +274,7 @@ static async Task<long?> PlayersOnline(string databaseUrl)
 
 public record ApiConfig(
     int Port, string GameHost, int LoginPort, int CharPort, int MapPort,
-    string ServerName, string Packetver, string DataPin, string NewsPath,
+    string ServerName, string RealmId, string Packetver, string DataPin, string NewsPath,
     string[] CorsOrigins, int RateLimitPerMin, string DatabaseUrl,
     string PanelDatabaseUrl, bool MigrateLegacy, bool CookieSecure,
     string GoogleClientId, string DiscordClientId, bool SsoTestProvider,

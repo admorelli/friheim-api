@@ -47,6 +47,7 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
 | `POST /api/ah/listings/{id}/buy?realm=` | Buy from a listing; the paying character must be offline, the item and the seller's proceeds (5% tax) land in Claims |
 | `POST /api/ah/listings/{id}/cancel?realm=` / `orders/{id}/cancel` | Cancel my listing/buy order; escrow returns through Claims |
 | `POST /api/auth/game-ticket` `{"realm":...}` | Single-use ticket minted in the selected realm's database only |
+| `GET /api/guilds/rankings?realm=&category=&limit=` | Public guild rankings: WoE castle holdings, Battlegrounds points, MVP kills, founding guilds (cosmetic badge); `category=woe\|bg\|mvp\|founding`, limit 1–50, 60 s cache |
 | `GET /api/discord/config` | Discord bridge availability, booleans only (never a webhook URL) |
 | `POST /internal/discord/announce` | Internal: announcement embed to Discord (bridge secret required) |
 | `POST /internal/discord/request` | Internal: player @request report to the staff Discord channel |
@@ -165,3 +166,25 @@ is sent; mentions are disabled in every payload and neutralised
 in text, so nobody can ping @everyone through the bridge;
 @request is limited to one report per character per minute and
 chat to ten messages per character per minute.
+
+
+## Guild rankings
+
+`GET /api/guilds/rankings?realm=pure` needs no session and serves
+on the global API (every configured realm) and on realm APIs
+(only their own realm; set `FRIHEIM_REALM_ID=pure|swift|storm`).
+Categories: `woe` (castles held from `guild_castle`, castle ids
+only), `bg` (Battlegrounds points from the minimal
+`friheim_guild_score` table the game server writes — rAthena has
+no per-guild BG score), `mvp` (kills from `mvplog` attributed to
+the killer's current guild), `founding` (founding order by
+`guild_id`, since guilds record no creation date; first 10 carry
+a cosmetic "Founding guild" badge). Ranks are competition ranks
+(ties share, next rank skips) and grant no stats, items or
+currency. A category whose table is absent in a realm (for
+example `mvplog` in a separate log database, or BG before its
+migration) answers `available: false` with an honest note instead
+of invented rows. Schema + column-scoped grants:
+`db/guild-rankings.sql` (apply per realm; not applied by this
+branch). Only public guild facts are exposed — never guild
+messages, emblems, storage, member lists or account data.

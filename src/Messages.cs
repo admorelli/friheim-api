@@ -86,6 +86,11 @@ public static class Messages
     public const string AhInvalidPreview =
         "That price or quantity cannot trade in this currency.";
 
+    public const string GuildInvalidCategory =
+        "That guild ranking does not exist. Choose WoE, Battlegrounds, MVP or founding guilds.";
+    public const string GuildRankingsUnavailable =
+        "Guild rankings are unavailable on this server right now. Try again later.";
+
     public const string SsoNotConfigured =
         "This sign-in provider is not open yet.";
     public const string SsoIdentityLinked =
