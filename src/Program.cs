@@ -23,18 +23,38 @@ string Env(string key, string fallback) =>
     Environment.GetEnvironmentVariable(key) is { Length: > 0 } v ? v : fallback;
 
 var cfg = new ApiConfig(
-    Port: int.Parse(Env("FRIHEIM_API_PORT", "8081")),
+    Port: RealmStatusCore.ParsePort(Env("FRIHEIM_API_PORT", "8081"), 8081),
+    // Realm-status probes (2027-01-01): the old defaults named the
+    // pre-blue/green generation, so every realm reported offline
+    // while up. Preferred: mount the gateway routes file read-only
+    // (FRIHEIM_GW_ROUTES_FILE) and set FRIHEIM_REALM_ID, so probes
+    // follow the active blue/green generation at flip time. The
+    // explicit host/ports below are the fallback (current local
+    // backends: friheim-pure-blue 6900/6121/5121, friheim-swift-blue
+    // 26900/26121/25121, friheim-storm-blue 36900/36121/35121).
+    // FRIHEIM_GATEWAY_HOST optionally adds the player-facing TLS
+    // edge (friheim-gateway 16901/16902/16903) to the probe, so
+    // "online" means the whole player path answers.
+    RealmId: RealmStatusCore.NormalizeRealmId(
+        Environment.GetEnvironmentVariable("FRIHEIM_REALM_ID"),
+        Env("FRIHEIM_SERVER_NAME", "Midgard Pure")),
+    GatewayRoutesFile: Env("FRIHEIM_GW_ROUTES_FILE", ""),
     GameHost: Env("FRIHEIM_GAME_HOST", "host.containers.internal"),
-    LoginPort: int.Parse(Env("FRIHEIM_LOGIN_PORT", "6900")),
-    CharPort: int.Parse(Env("FRIHEIM_CHAR_PORT", "6121")),
-    MapPort: int.Parse(Env("FRIHEIM_MAP_PORT", "5121")),
+    LoginPort: RealmStatusCore.ParsePort(Env("FRIHEIM_LOGIN_PORT", "6900"), 6900),
+    CharPort: RealmStatusCore.ParsePort(Env("FRIHEIM_CHAR_PORT", "6121"), 6121),
+    MapPort: RealmStatusCore.ParsePort(Env("FRIHEIM_MAP_PORT", "5121"), 5121),
+    GatewayHost: Env("FRIHEIM_GATEWAY_HOST", ""),
+    GatewayLoginPort: RealmStatusCore.ParsePort(Env("FRIHEIM_GATEWAY_LOGIN_PORT", "16901"), 16901),
+    GatewayCharPort: RealmStatusCore.ParsePort(Env("FRIHEIM_GATEWAY_CHAR_PORT", "16902"), 16902),
+    GatewayMapPort: RealmStatusCore.ParsePort(Env("FRIHEIM_GATEWAY_MAP_PORT", "16903"), 16903),
     ServerName: Env("FRIHEIM_SERVER_NAME", "Midgard Pure"),
     Packetver: Env("FRIHEIM_PACKETVER", "20250402"),
     DataPin: Env("FRIHEIM_DATA_PIN", "iRO Dec-25-2026"),
     NewsPath: Env("FRIHEIM_NEWS_PATH", "/srv/friheim/news.json"),
     CorsOrigins: Env("FRIHEIM_CORS_ORIGINS", "http://127.0.0.1:18770,http://localhost:18770")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-    RateLimitPerMin: int.Parse(Env("FRIHEIM_RATE_LIMIT_PER_MIN", "120")),
+    RateLimitPerMin: int.TryParse(Env("FRIHEIM_RATE_LIMIT_PER_MIN", "120"), out var rateLimit)
+        ? Math.Clamp(rateLimit, 1, 100_000) : 120,
     // Read from the environment only. Never logged, never returned,
     // never present in the site container.
     DatabaseUrl: Environment.GetEnvironmentVariable("FRIHEIM_DATABASE_URL") ?? "",
@@ -154,28 +174,54 @@ app.MapGet("/healthz", () => Results.Json(new { ok = true }))
 app.MapGet("/api/status", async (ApiConfig c) =>
 {
     if (statusCache.TryGet(out var cached)) return Results.Json(cached);
-    var probes = await Task.WhenAll(
-        Probe(c.GameHost, c.LoginPort),
-        Probe(c.GameHost, c.CharPort),
-        Probe(c.GameHost, c.MapPort));
+    // Presentation -> BLL (RealmStatusCore target decision) -> DML
+    // (TCP probes below). The routes file is re-read on every
+    // uncached check, so a blue/green flip is picked up within the
+    // 15s status cache, with no API restart or reconfiguration.
+    var target = await ProbeTargetFor(c);
+    var edge = RealmStatusCore.GatewayTarget(
+        c.GatewayHost, c.GatewayLoginPort, c.GatewayCharPort, c.GatewayMapPort);
+    var backend = target is null
+        ? new[] { false, false, false }
+        : await Task.WhenAll(
+            Probe(target.Host, target.LoginPort),
+            Probe(target.Host, target.CharPort),
+            Probe(target.Host, target.MapPort));
+    bool?[] gateway = edge is null
+        ? new bool?[] { null, null, null }
+        : (await Task.WhenAll(
+            Probe(edge.Host, edge.LoginPort),
+            Probe(edge.Host, edge.CharPort),
+            Probe(edge.Host, edge.MapPort)))
+            .Select(p => (bool?)p).ToArray();
+    var login = RealmStatusCore.ChannelOnline(backend[0], gateway[0]);
+    var chr = RealmStatusCore.ChannelOnline(backend[1], gateway[1]);
+    var map = RealmStatusCore.ChannelOnline(backend[2], gateway[2]);
     var body = new ServerStatus(
         Server: c.ServerName,
-        Online: probes.All(p => p),
-        LoginOnline: probes[0],
-        CharOnline: probes[1],
-        MapOnline: probes[2],
+        Online: RealmStatusCore.AllOnline(login, chr, map),
+        LoginOnline: login,
+        CharOnline: chr,
+        MapOnline: map,
         PlayersOnline: await PlayersOnline(c.DatabaseUrl),
         Packetver: c.Packetver,
         DataPin: c.DataPin,
-        CheckedAtUnix: DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        CheckedAtUnix: DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+        Realm: c.RealmId,
+        ProbeSource: target?.Source ?? RealmStatusCore.SourceConfiguredHost,
+        ActiveGeneration: target?.Generation,
+        GatewayOnline: edge is null ? null : gateway.All(g => g == true));
     statusCache.Set(body);
     return Results.Json(body);
 })
     .WithName("GetStatus")
     .WithSummary("Server status")
-    .WithDescription("Online state from login/character/map TCP probes, players online "
-        + "from a read-only database count when configured (null otherwise, never "
-        + "invented), plus the packetver and data pin.");
+    .WithDescription("Online state from login/character/map TCP probes of the "
+        + "active blue/green backend (gateway routes file when configured, "
+        + "explicit host/ports otherwise) and of the TLS gateway edge when "
+        + "configured, players online from a read-only database count when "
+        + "configured (null otherwise, never invented), plus the packetver "
+        + "and data pin.");
 
 app.MapGet("/api/news", async (ApiConfig c) =>
 {
@@ -233,6 +279,26 @@ static string ClientIp(HttpContext http)
     return http.Connection.RemoteIpAddress?.ToString() ?? "direct";
 }
 
+// DML: resolve the probe target. A readable routes file naming
+// this realm wins (active generation); anything else falls back to
+// the explicit configured host. No host/port is ever returned to
+// clients: only the source/generation labels above.
+static async Task<RealmStatusCore.ProbeTarget?> ProbeTargetFor(ApiConfig c)
+{
+    if (c.GatewayRoutesFile.Length > 0)
+    {
+        try
+        {
+            var json = await File.ReadAllTextAsync(c.GatewayRoutesFile);
+            var fromRoutes = RealmStatusCore.ParseGatewayRoutes(json, c.RealmId);
+            if (fromRoutes is not null) return fromRoutes;
+        }
+        catch { /* unreadable mount: configured-host fallback */ }
+    }
+    return RealmStatusCore.ConfiguredTarget(
+        c.GameHost, c.LoginPort, c.CharPort, c.MapPort);
+}
+
 static async Task<bool> Probe(string host, int port)
 {
     try
@@ -264,7 +330,10 @@ static async Task<long?> PlayersOnline(string databaseUrl)
 }
 
 public record ApiConfig(
-    int Port, string GameHost, int LoginPort, int CharPort, int MapPort,
+    int Port, string RealmId, string GatewayRoutesFile,
+    string GameHost, int LoginPort, int CharPort, int MapPort,
+    string GatewayHost, int GatewayLoginPort, int GatewayCharPort,
+    int GatewayMapPort,
     string ServerName, string Packetver, string DataPin, string NewsPath,
     string[] CorsOrigins, int RateLimitPerMin, string DatabaseUrl,
     string PanelDatabaseUrl, bool MigrateLegacy, bool CookieSecure,
@@ -278,7 +347,8 @@ public record ApiConfig(
 record ServerStatus(
     string Server, bool Online, bool LoginOnline, bool CharOnline,
     bool MapOnline, long? PlayersOnline, string Packetver, string DataPin,
-    long CheckedAtUnix);
+    long CheckedAtUnix, string Realm, string ProbeSource,
+    string? ActiveGeneration, bool? GatewayOnline);
 
 record NewsItem(string Date, string Title, string Body, string Tag = Messages.DefaultNewsTag);
 public record ApiError(string Error, string Message);

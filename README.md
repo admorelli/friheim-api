@@ -30,7 +30,7 @@ browser -> friheim-site (static + /api proxy) -> this API -> MariaDB
 | Route | Purpose |
 |---|---|
 | `GET /healthz` | Liveness, no dependencies |
-| `GET /api/status` | Online (login/char/map TCP probe), players online (read-only DB count when configured), packetver/data pin |
+| `GET /api/status` | Online (login/char/map TCP probe of the active blue/green backend, plus the TLS gateway edge when configured), players online (read-only DB count when configured), packetver/data pin, `realm`, `probeSource`, `activeGeneration`, `gatewayOnline` |
 | `GET /api/news` | News/changelog from our own `news.json` |
 | `GET /api/register/config` | Registration availability/mode for site and launcher UI |
 | `POST /api/register` | Create the global account without SSO (username/email/password, Argon2id, immediate session). Mode via `FRIHEIM_REGISTRATION_MODE`: `closed` (default, `501`), `local` (testers: honeypot + fill time + 5/IP/hour, honest captcha placeholder, no mail sent), `public` (Turnstile token verified server-side, fails closed without `FRIHEIM_CAPTCHA_SECRET`) |
@@ -165,3 +165,44 @@ is sent; mentions are disabled in every payload and neutralised
 in text, so nobody can ping @everyone through the bridge;
 @request is limited to one report per character per minute and
 chat to ten messages per character per minute.
+
+
+## Realm status probes (blue/green)
+
+`/api/status` probes the realm's login/char/map TCP ports. The
+backends are blue/green generations behind the TLS gateway, so a
+hard-coded host goes stale at every flip — that is exactly why all
+three realms reported offline on 2027-01-01 while they were up
+(Pure still probed `ro-vanilla_server_1`, Swift/Storm the old
+compose service name `server`).
+
+Preferred configuration (survives flips, no API restart):
+
+```sh
+FRIHEIM_REALM_ID=pure            # pure | swift | storm
+FRIHEIM_GW_ROUTES_FILE=/run/friheim/routes.json   # read-only mount
+FRIHEIM_GATEWAY_HOST=friheim-gateway              # optional edge probe
+# FRIHEIM_GATEWAY_LOGIN_PORT=16901  FRIHEIM_GATEWAY_CHAR_PORT=16902
+# FRIHEIM_GATEWAY_MAP_PORT=16903
+```
+
+Mount the gateway's routes file read-only into each realm API
+(the same file the deploy script atomically replaces; the API only
+reads `host`/ports of the active generation and never returns them
+to clients). The file is re-read on every uncached status check
+(15 s cache), so a flip is reflected without reconfiguring the API.
+
+Fallback without the mount — explicit current backend per realm
+(must be updated by hand at the next flip):
+
+| Realm | `FRIHEIM_GAME_HOST` | login | char | map |
+|---|---|---:|---:|---:|
+| Pure | `friheim-pure-blue` | 6900 | 6121 | 5121 |
+| Swift | `friheim-swift-blue` | 26900 | 26121 | 25121 |
+| Storm | `friheim-storm-blue` | 36900 | 36121 | 35121 |
+
+When `FRIHEIM_GATEWAY_HOST` is set, a channel only counts as
+online when both the backend and the gateway edge answer: a
+healthy backend nobody can reach is not online for players.
+Invalid host/port configuration fails closed (offline), never
+crashes the API and never invents an online state.

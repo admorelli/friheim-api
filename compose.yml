@@ -12,6 +12,10 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
+      # Local test stack only. Real realm stacks: mount the gateway
+      # routes file read-only + FRIHEIM_REALM_ID (see README,
+      # "Realm status probes"), or set the current blue backend
+      # host/ports explicitly.
       FRIHEIM_GAME_HOST: host.containers.internal
       FRIHEIM_PACKETVER: "20250402"
       FRIHEIM_DATA_PIN: "iRO Dec-25-2026"
