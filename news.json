@@ -1,5 +1,11 @@
 [
   {
+    "date": "2027-01-02",
+    "tag": "devlog",
+    "title": "Devlog: launcher 0.5.0 and fullscreen Auction House are published locally; growth work stays branched",
+    "body": "Current state, without dressing it up as a launch. Launcher 0.5.0 is published on the local patch server with the sidebar shell, realm status, Characters, Tools, Settings and Support; its isolated 0.4.14 to 0.5.0 auto-update was proven before publishing, but Allan has not yet confirmed the installed launcher in his own session. The fullscreen multi-currency Auction House is also published locally in game, on the site panel and in the launcher (client patch 2026-12-30.2); Allan's visual confirmation is still pending, so vending and autotrade have not been switched off yet. Realm status can still read offline for Pure, Swift and Storm because the API probes point at an old gateway generation; the correction exists on a growth branch and is not deployed yet. Fifteen growth branches are pushed for review - Fair Play Charter, differences and roadmap, weekly calendar, onboarding, party finder, weekly events, achievements and rested EXP, a first chapter quest, realm-status probes, Auction House price history, guild rankings, launcher charter/calendar views, gateway-volunteer strategy and a configurable Auction House market maker. None of them is merged or deployed: main branches stay intact, calendar times, multiclient policy and rested EXP still need decisions, the market maker is off by default and must not be enabled before the API, site and launcher honour its marker, and the site wiki is still planned rather than built. Next is review and merge one theme at a time, starting with realm-status probes, with news and version pins only after each merge is approved. Closed testing remains by invitation and nothing here is public yet. Written with Muse, Allan's AI assistant."
+  },
+  {
     "date": "2027-01-01",
     "tag": "client",
     "title": "Launcher 0.5.0: sidebar, realm status, Characters, Tools and Support",
